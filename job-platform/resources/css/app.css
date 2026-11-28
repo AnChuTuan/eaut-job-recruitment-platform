@@ -6,4 +6,8 @@
 
 [x-cloak] {
     display: none !important;
+@layer base {
+    body {
+        @apply bg-brand-canvas text-brand-navy;
+    }
 }

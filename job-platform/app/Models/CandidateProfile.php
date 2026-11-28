@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class CandidateProfile extends Model
 {
@@ -90,5 +91,8 @@ class CandidateProfile extends Model
         $this->save();
 
         return $this->completion_score;
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

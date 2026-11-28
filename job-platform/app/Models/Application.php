@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Application extends Model
 {
@@ -24,6 +25,12 @@ class Application extends Model
     }
 
     public function candidate()
+    public function job(): BelongsTo
+    {
+        return $this->belongsTo(Job::class);
+    }
+
+    public function candidate(): BelongsTo
     {
         return $this->belongsTo(User::class, 'candidate_id');
     }
@@ -31,5 +38,13 @@ class Application extends Model
     public function cv()
     {
         return $this->belongsTo(Cv::class, 'cv_id');
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'candidate_id');
+    }
+
+    public function cv(): BelongsTo
+    {
+        return $this->belongsTo(Cv::class);
     }
 }
