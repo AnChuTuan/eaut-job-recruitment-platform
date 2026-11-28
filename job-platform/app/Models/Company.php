@@ -26,6 +26,21 @@ class Company extends Model
         'verification_status',
     ];
 
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function jobs()
+    {
+        return $this->hasMany(Job::class, 'company_id');
+    }
+
+    public function activeJobs()
+    {
+        return $this->hasMany(Job::class, 'company_id')
+                    ->where('status', 'approved')
+                    ->whereDate('deadline', '>=', now()->toDateString());
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

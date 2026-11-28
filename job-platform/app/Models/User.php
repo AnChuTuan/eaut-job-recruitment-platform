@@ -2,10 +2,7 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -20,11 +17,20 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $fillable = [
+        'name',
+        'email',
+        'phone',
+        'password',
+        'role',
+        'account_status',
+    ];
+
+    protected $hidden = [
+        'password',
+        'remember_token',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -33,6 +39,17 @@ class User extends Authenticatable
         ];
     }
 
+    public function candidateProfile()
+    {
+        return $this->hasOne(CandidateProfile::class, 'user_id');
+    }
+
+    public function company()
+    {
+        return $this->hasOne(Company::class, 'user_id');
+    }
+
+    public function applications()
     public function candidateProfile(): HasOne
     {
         return $this->hasOne(CandidateProfile::class);
@@ -51,6 +68,19 @@ class User extends Authenticatable
         return $this->hasMany(Application::class, 'candidate_id');
     }
 
+    public function notifications()
+    {
+        return $this->hasMany(Notification::class, 'user_id')->latest();
+    }
+
+    public function unreadNotifications()
+    {
+        return $this->hasMany(Notification::class, 'user_id')->where('is_read', false)->latest();
+    }
+
+    public function isCandidate(): bool
+    {
+        return $this->role === 'candidate';
     public function auditLogsReceived(): HasMany
     {
         return $this->hasMany(AuditLog::class, 'target_id')
@@ -78,6 +108,9 @@ class User extends Authenticatable
         return $this->role === 'employer';
     }
 
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
     public function isCandidate(): bool
     {
         return $this->role === 'candidate';

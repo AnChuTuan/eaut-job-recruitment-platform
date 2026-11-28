@@ -19,6 +19,12 @@ class Application extends Model
         'status',
     ];
 
+    public function job()
+    {
+        return $this->belongsTo(Job::class, 'job_id');
+    }
+
+    public function candidate()
     public function job(): BelongsTo
     {
         return $this->belongsTo(Job::class);
@@ -29,6 +35,9 @@ class Application extends Model
         return $this->belongsTo(User::class, 'candidate_id');
     }
 
+    public function cv()
+    {
+        return $this->belongsTo(Cv::class, 'cv_id');
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'candidate_id');
