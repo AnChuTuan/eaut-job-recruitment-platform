@@ -35,4 +35,9 @@ class Company extends Model
     {
         return $this->hasMany(Job::class);
     }
+
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(CompanyVerification::class);
+    }
 }

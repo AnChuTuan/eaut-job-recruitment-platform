@@ -28,4 +28,14 @@ class Application extends Model
     {
         return $this->belongsTo(User::class, 'candidate_id');
     }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'candidate_id');
+    }
+
+    public function cv(): BelongsTo
+    {
+        return $this->belongsTo(Cv::class);
+    }
 }

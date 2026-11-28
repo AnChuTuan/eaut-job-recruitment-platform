@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+#[Fillable(['name', 'email', 'password', 'role'])]
 #[Fillable(['name', 'email', 'phone', 'password', 'role', 'account_status', 'email_verified_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
@@ -42,6 +43,9 @@ class User extends Authenticatable
         return $this->hasOne(Company::class);
     }
 
+    public function candidateProfile(): HasOne
+    {
+        return $this->hasOne(CandidateProfile::class);
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class, 'candidate_id');
