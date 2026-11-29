@@ -11,6 +11,9 @@ class Company extends Model
 {
     use HasFactory;
 
+    /**
+     * Mass assignable attributes.
+     */
     protected $fillable = [
         'user_id',
         'company_name',
@@ -26,31 +29,35 @@ class Company extends Model
         'verification_status',
     ];
 
-    public function user()
+    /**
+     * The user that owns the company.
+     */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function jobs()
+    /**
+     * All jobs posted by the company.
+     */
+    public function jobs(): HasMany
     {
         return $this->hasMany(Job::class, 'company_id');
     }
 
-    public function activeJobs()
+    /**
+     * Active (approved and not past deadline) jobs.
+     */
+    public function activeJobs(): HasMany
     {
         return $this->hasMany(Job::class, 'company_id')
                     ->where('status', 'approved')
                     ->whereDate('deadline', '>=', now()->toDateString());
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class);
     }
 
-    public function jobs(): HasMany
-    {
-        return $this->hasMany(Job::class);
-    }
-
+    /**
+     * Company verification records.
+     */
     public function verifications(): HasMany
     {
         return $this->hasMany(CompanyVerification::class);

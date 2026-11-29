@@ -10,6 +10,9 @@ class Notification extends Model
 {
     use HasFactory;
 
+    /**
+     * Attributes that are mass assignable.
+     */
     protected $fillable = [
         'user_id',
         'title',
@@ -17,22 +20,18 @@ class Notification extends Model
         'is_read',
     ];
 
+    /**
+     * Attribute casting.
+     */
     protected $casts = [
         'is_read' => 'boolean',
     ];
 
-    public function user()
-    {
-        return $this->belongsTo(User::class, 'user_id');
-    protected function casts(): array
-    {
-        return [
-            'is_read' => 'boolean',
-        ];
-    }
-
+    /**
+     * The user that owns the notification.
+     */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

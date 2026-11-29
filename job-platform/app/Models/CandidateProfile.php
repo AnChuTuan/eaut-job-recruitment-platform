@@ -5,11 +5,16 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CandidateProfile extends Model
 {
     use HasFactory;
 
+    /**
+     * Mass assignable attributes.
+     */
     protected $fillable = [
         'user_id',
         'avatar_url',
@@ -21,68 +26,80 @@ class CandidateProfile extends Model
         'is_searchable',
     ];
 
+    /**
+     * Attribute casting.
+     */
     protected $casts = [
         'is_searchable' => 'boolean',
         'completion_score' => 'integer',
     ];
 
-    public function user()
+    /**
+     * User relationship.
+     */
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function cvs()
+    /**
+     * CVs belonging to the candidate profile.
+     */
+    public function cvs(): HasMany
     {
         return $this->hasMany(Cv::class, 'candidate_profile_id')->latest();
     }
 
-    public function defaultCv()
+    /**
+     * The default CV for the candidate profile.
+     */
+    public function defaultCv(): HasOne
     {
         return $this->hasOne(Cv::class, 'candidate_profile_id')->where('is_default', true);
     }
 
     /**
-     * Calculate and save the profile completion percentage.
-     * Total: 100%
-     * - Basic info (name, email, phone): 15%
-     * - Avatar: 15%
-     * - Career summary: 15%
-     * - Skills: 15%
-     * - Work Experience: 15%
-     * - Education: 10%
-     * - At least 1 CV uploaded: 15%
+     * Calculate and store the profile completion percentage.
+     * Returns the completion score (0‑100).
      */
     public function recalculateCompletionScore(): int
     {
         $score = 0;
         $user = $this->user;
 
+        // Basic info (name, email, phone) – up to 15%
         if ($user && !empty($user->name) && !empty($user->email) && !empty($user->phone)) {
             $score += 15;
         } elseif ($user && (!empty($user->name) || !empty($user->phone))) {
             $score += 8;
         }
 
+        // Avatar – 15%
         if (!empty($this->avatar_url)) {
             $score += 15;
         }
 
+        // Career summary – 15%
         if (!empty(trim($this->career_summary ?? ''))) {
             $score += 15;
         }
 
+        // Skills – 15%
         if (!empty(trim($this->skills ?? ''))) {
             $score += 15;
         }
 
+        // Experience – 15%
         if (!empty(trim($this->experience ?? ''))) {
             $score += 15;
         }
 
+        // Education – 10%
         if (!empty(trim($this->education ?? ''))) {
             $score += 10;
         }
 
+        // At least one CV uploaded – 15%
         if ($this->cvs()->exists()) {
             $score += 15;
         }
@@ -91,8 +108,5 @@ class CandidateProfile extends Model
         $this->save();
 
         return $this->completion_score;
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class);
     }
 }
