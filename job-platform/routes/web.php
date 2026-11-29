@@ -52,6 +52,8 @@ Route::middleware(['auth'])->prefix('candidate')->name('candidate.')->group(func
     Route::post('/cvs/{cv}/default', [\App\Http\Controllers\CvController::class, 'setDefault'])->name('cvs.default');
     Route::delete('/cvs/{cv}', [\App\Http\Controllers\CvController::class, 'destroy'])->name('cvs.destroy');
     Route::get('/cvs/{cv}/download', [\App\Http\Controllers\CvController::class, 'download'])->name('cvs.download');
+    });
+
 // === TÀI: UC7 - Post Jobs (Employer) ===
 Route::middleware('auth')->prefix('employer/jobs')->name('employer.jobs.')->group(function () {
     Route::get('/', [\App\Http\Controllers\EmployerJobController::class, 'index'])->name('index');
@@ -92,13 +94,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/verifications/{verification}/document', [CompanyVerificationController::class, 'downloadDocument'])->name('verifications.document');
     Route::patch('/verifications/{verification}/approve', [CompanyVerificationController::class, 'approve'])->name('verifications.approve');
     Route::patch('/verifications/{verification}/reject', [CompanyVerificationController::class, 'reject'])->name('verifications.reject');
+});
 // ==========================================
 // ROUTES DÀNH CHO ADMIN (Thành viên: Nguyên)
 // Quản lý người dùng (UC6) & Dashboard thống kê
 // ==========================================
-use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\UserController;
-use App\Http\Middleware\AdminMiddleware;
 
 Route::middleware(['auth', AdminMiddleware::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
