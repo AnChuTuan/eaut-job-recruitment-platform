@@ -64,8 +64,8 @@
                     <!-- Left: Logo & Job Info -->
                     <div class="flex items-start gap-4 flex-1">
                         <div class="w-14 h-14 rounded-2xl bg-[#EAF2FA] text-[#2A81CB] font-bold text-lg flex items-center justify-center shrink-0 border border-[#2A81CB]/20 overflow-hidden">
-                            @if($app->job && $app->job->company && $app->job->company->logo_url)
-                                <img src="{{ asset($app->job->company->logo_url) }}" alt="{{ $app->job->company->company_name }}" class="w-full h-full object-cover">
+                            @if($app->job && $app->job->company && $app->job->company->logo_full_url)
+                                <img src="{{ $app->job->company->logo_full_url }}" alt="{{ $app->job->company->company_name }}" class="w-full h-full object-cover">
                             @else
                                 {{ strtoupper(substr($app->job->company->company_name ?? 'C', 0, 1)) }}
                             @endif

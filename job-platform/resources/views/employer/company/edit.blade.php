@@ -68,8 +68,8 @@
                     <x-input-label for="logo" value="Logo (PNG/JPG, tối đa 2 MB)" />
                     <input id="logo" name="logo" type="file" accept="image/*" class="mt-1 block w-full text-sm text-gray-700">
                     <x-input-error :messages="$errors->get('logo')" class="mt-2" />
-                    @if ($company?->logo_url)
-                        <img src="{{ asset('storage/'.$company->logo_url) }}" alt="Logo {{ $company->company_name }}" class="mt-3 h-20 w-20 rounded border object-contain">
+                    @if ($company?->logo_full_url)
+                        <img src="{{ $company->logo_full_url }}" alt="Logo {{ $company->company_name }}" class="mt-3 h-20 w-20 rounded border object-contain">
                     @endif
                 </div>
 

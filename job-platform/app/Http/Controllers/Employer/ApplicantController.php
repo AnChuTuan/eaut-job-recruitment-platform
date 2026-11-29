@@ -65,8 +65,8 @@ class ApplicantController extends Controller
     {
         $this->authorizeApplication($request, $application);
 
-        $path = $application->cv_url;
-        abort_unless(Storage::disk('public')->exists($path), 404);
+        $path = ltrim(str_replace('storage/', '', (string) $application->cv_url), '/');
+        abort_unless($path !== '' && Storage::disk('public')->exists($path), 404);
 
         return Storage::disk('public')->download($path);
     }

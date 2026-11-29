@@ -205,8 +205,8 @@
                             <div class="flex items-start gap-4 flex-1">
                                 <!-- Company Logo / Avatar -->
                                 <div class="w-14 h-14 rounded-xl bg-[#EAF2FA] text-[#2A81CB] font-bold text-lg flex items-center justify-center shrink-0 border border-[#2A81CB]/20 overflow-hidden">
-                                    @if($job->company && $job->company->logo_url)
-                                        <img src="{{ asset($job->company->logo_url) }}" alt="{{ $job->company->company_name }}" class="w-full h-full object-cover">
+                                    @if($job->company && $job->company->logo_full_url)
+                                        <img src="{{ $job->company->logo_full_url }}" alt="{{ $job->company->company_name }}" class="w-full h-full object-cover">
                                     @else
                                         {{ strtoupper(substr($job->company->company_name ?? 'C', 0, 1)) }}
                                     @endif

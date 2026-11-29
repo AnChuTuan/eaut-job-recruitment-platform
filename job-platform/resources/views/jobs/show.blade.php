@@ -19,8 +19,8 @@
             <div class="flex items-start sm:items-center gap-5 flex-1">
                 <!-- Company Logo -->
                 <div class="w-20 h-20 rounded-2xl bg-[#EAF2FA] text-[#2A81CB] font-bold text-2xl flex items-center justify-center shrink-0 border border-[#2A81CB]/20 overflow-hidden shadow-sm">
-                    @if($job->company && $job->company->logo_url)
-                        <img src="{{ asset($job->company->logo_url) }}" alt="{{ $job->company->company_name }}" class="w-full h-full object-cover">
+                    @if($job->company && $job->company->logo_full_url)
+                        <img src="{{ $job->company->logo_full_url }}" alt="{{ $job->company->company_name }}" class="w-full h-full object-cover">
                     @else
                         {{ strtoupper(substr($job->company->company_name ?? 'C', 0, 1)) }}
                     @endif
@@ -255,8 +255,8 @@
 
                     <div class="flex items-center gap-3">
                         <div class="w-12 h-12 rounded-xl bg-[#EAF2FA] text-[#2A81CB] font-bold text-base flex items-center justify-center shrink-0 border border-[#2A81CB]/20 overflow-hidden">
-                            @if($job->company->logo_url)
-                                <img src="{{ asset($job->company->logo_url) }}" alt="{{ $job->company->company_name }}" class="w-full h-full object-cover">
+                            @if($job->company && $job->company->logo_full_url)
+                                <img src="{{ $job->company->logo_full_url }}" alt="{{ $job->company->company_name }}" class="w-full h-full object-cover">
                             @else
                                 {{ strtoupper(substr($job->company->company_name, 0, 1)) }}
                             @endif

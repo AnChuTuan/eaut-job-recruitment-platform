@@ -15,14 +15,14 @@
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
-                    @if (Auth::user()->role === 'employer')
+                    @if (Auth::user()?->role === 'employer')
                         <x-nav-link :href="route('employer.company.edit')" :active="request()->routeIs('employer.company.*')">
                             Hồ sơ công ty
                         </x-nav-link>
                         <x-nav-link :href="route('employer.applicants.index')" :active="request()->routeIs('employer.applicants.*')">
                             Ứng viên
                         </x-nav-link>
-                    @elseif (Auth::user()->role === 'admin')
+                    @elseif (Auth::user()?->role === 'admin')
                         <x-nav-link :href="route('admin.verifications.index')" :active="request()->routeIs('admin.verifications.*')">
                             Duyệt công ty
                         </x-nav-link>
@@ -32,36 +32,43 @@
 
             <!-- Settings Dropdown -->
             <div class="hidden sm:flex sm:items-center sm:ms-6">
-                <x-dropdown align="right" width="48">
-                    <x-slot name="trigger">
-                        <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-brand-navy bg-white hover:text-brand-primary focus:outline-none transition ease-in-out duration-150">
-                            <div>{{ Auth::user()->name }}</div>
+                @auth
+                    <x-dropdown align="right" width="48">
+                        <x-slot name="trigger">
+                            <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-brand-navy bg-white hover:text-brand-primary focus:outline-none transition ease-in-out duration-150">
+                                <div>{{ Auth::user()->name }}</div>
 
-                            <div class="ms-1">
-                                <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                </svg>
-                            </div>
-                        </button>
-                    </x-slot>
+                                <div class="ms-1">
+                                    <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+                                    </svg>
+                                </div>
+                            </button>
+                        </x-slot>
 
-                    <x-slot name="content">
-                        <x-dropdown-link :href="route('profile.edit')">
-                            {{ __('Profile') }}
-                        </x-dropdown-link>
-
-                        <!-- Authentication -->
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-
-                            <x-dropdown-link :href="route('logout')"
-                                    onclick="event.preventDefault();
-                                                this.closest('form').submit();">
-                                {{ __('Log Out') }}
+                        <x-slot name="content">
+                            <x-dropdown-link :href="route('profile.edit')">
+                                {{ __('Profile') }}
                             </x-dropdown-link>
-                        </form>
-                    </x-slot>
-                </x-dropdown>
+
+                            <!-- Authentication -->
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+
+                                <x-dropdown-link :href="route('logout')"
+                                        onclick="event.preventDefault();
+                                                    this.closest('form').submit();">
+                                    {{ __('Log Out') }}
+                                </x-dropdown-link>
+                            </form>
+                        </x-slot>
+                    </x-dropdown>
+                @else
+                    <div class="flex items-center gap-4">
+                        <a href="{{ route('login') }}" class="text-sm font-medium text-brand-navy hover:text-brand-primary">Đăng nhập</a>
+                        <a href="{{ route('register') }}" class="text-sm font-medium text-brand-navy hover:text-brand-primary">Đăng ký</a>
+                    </div>
+                @endauth
             </div>
 
             <!-- Hamburger -->
@@ -82,14 +89,14 @@
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
                 {{ __('Dashboard') }}
             </x-responsive-nav-link>
-            @if (Auth::user()->role === 'employer')
+            @if (Auth::user()?->role === 'employer')
                 <x-responsive-nav-link :href="route('employer.company.edit')" :active="request()->routeIs('employer.company.*')">
                     Hồ sơ công ty
                 </x-responsive-nav-link>
                 <x-responsive-nav-link :href="route('employer.applicants.index')" :active="request()->routeIs('employer.applicants.*')">
                     Ứng viên
                 </x-responsive-nav-link>
-            @elseif (Auth::user()->role === 'admin')
+            @elseif (Auth::user()?->role === 'admin')
                 <x-responsive-nav-link :href="route('admin.verifications.index')" :active="request()->routeIs('admin.verifications.*')">
                     Duyệt công ty
                 </x-responsive-nav-link>
@@ -97,6 +104,7 @@
         </div>
 
         <!-- Responsive Settings Options -->
+        @auth
         <div class="pt-4 pb-1 border-t border-brand-accent">
             <div class="px-4">
                 <div class="font-medium text-base text-brand-navy">{{ Auth::user()->name }}</div>
@@ -120,5 +128,6 @@
                 </form>
             </div>
         </div>
+        @endauth
     </div>
 </nav>

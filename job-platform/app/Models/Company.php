@@ -14,20 +14,24 @@ class Company extends Model
     /**
      * Mass assignable attributes.
      */
-    protected $fillable = [
-        'user_id',
-        'company_name',
-        'logo_url',
-        'tax_code',
-        'address',
-        'email',
-        'phone',
-        'website',
-        'industry',
-        'company_size',
-        'description',
-        'verification_status',
-    ];
+    /**
+     * Get full URL for the company logo, handling storage prefixes and absolute URLs.
+     */
+    public function getLogoFullUrlAttribute(): string
+    {
+        $url = $this->logo_url;
+        if (empty($url)) {
+            return '';
+        }
+        // Absolute URL?
+        if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
+            return $url;
+        }
+        // Remove any leading 'storage/' and leading slash, then generate asset URL.
+        $clean = ltrim(str_replace('storage/', '', $url), '/');
+        return asset('storage/' . $clean);
+    }
+
 
     /**
      * The user that owns the company.

@@ -4,7 +4,9 @@ use App\Http\Controllers\CompanyVerificationController;
 use App\Http\Controllers\Employer\ApplicantController;
 use App\Http\Controllers\Employer\CompanyProfileController;
 use App\Http\Controllers\ProfileController;
-use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\AdminMiddleware;
+use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\UserController;
 
 Route::get('/', function () {
     return view('landing');
@@ -42,7 +44,7 @@ Route::get('/my-applications', [\App\Http\Controllers\ApplicationController::cla
     ->name('candidate.applications.index');
 
 // Quản lý Hồ sơ cá nhân ứng viên & CVs (UC9)
-Route::middleware(['auth'])->prefix('candidate')->name('candidate.')->group(function () {
+Route::middleware(['auth', 'role:candidate'])->prefix('candidate')->name('candidate.')->group(function () {
     Route::get('/profile', [\App\Http\Controllers\CandidateProfileController::class, 'edit'])->name('profile');
     Route::put('/profile', [\App\Http\Controllers\CandidateProfileController::class, 'update'])->name('profile.update');
 
@@ -55,7 +57,7 @@ Route::middleware(['auth'])->prefix('candidate')->name('candidate.')->group(func
     });
 
 // === TÀI: UC7 - Post Jobs (Employer) ===
-Route::middleware('auth')->prefix('employer/jobs')->name('employer.jobs.')->group(function () {
+Route::middleware(['auth','role:employer'])->prefix('employer/jobs')->name('employer.jobs.')->group(function () {
     Route::get('/', [\App\Http\Controllers\EmployerJobController::class, 'index'])->name('index');
     Route::get('/create', [\App\Http\Controllers\EmployerJobController::class, 'create'])->name('create');
     Route::post('/', [\App\Http\Controllers\EmployerJobController::class, 'store'])->name('store');
@@ -67,7 +69,7 @@ Route::middleware('auth')->prefix('employer/jobs')->name('employer.jobs.')->grou
 });
 
 // === TÀI: UC8 - Approve Job Posts (Admin) ===
-Route::middleware('auth')->prefix('admin/moderation')->name('admin.moderation.')->group(function () {
+Route::middleware(['auth','role:admin'])->prefix('admin/moderation')->name('admin.moderation.')->group(function () {
     Route::get('/', [\App\Http\Controllers\AdminModerationController::class, 'index'])->name('index');
     Route::get('/{job}', [\App\Http\Controllers\AdminModerationController::class, 'show'])->name('show');
     Route::patch('/{job}/approve', [\App\Http\Controllers\AdminModerationController::class, 'approve'])->name('approve');
