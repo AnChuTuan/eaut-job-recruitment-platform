@@ -1,103 +1,164 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" class="h-full">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>@yield('title', 'Admin Dashboard') - EAUT Job Recruitment Platform</title>
+    <title>@yield('title', 'Quản trị hệ thống') - CVMOI</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/cvmoi-mark.png') }}">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}">
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
+    <!-- Google Fonts: Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="font-sans antialiased bg-gray-50 text-gray-800">
-    <div class="min-h-screen flex flex-col md:flex-row">
-        <!-- Sidebar -->
-        <aside class="w-full md:w-64 bg-slate-900 text-slate-100 flex-shrink-0 flex flex-col">
-            <!-- Brand -->
-            <div class="h-16 flex items-center px-6 bg-slate-950 font-bold text-lg tracking-wider border-b border-slate-800">
-                <span class="text-indigo-400 mr-2">⚡</span> EAUT ADMIN
+<body class="hyperos-body font-sans antialiased text-[#142B47] selection:bg-[#2A81CB] selection:text-white">
+    <div class="hyperos-shell">
+
+        <!-- Desktop (260px) & Tablet (84px) Glass Sidebar -->
+        <aside class="hyperos-sidebar glass-nav" aria-label="Điều hướng quản trị">
+            <div class="space-y-6 w-full">
+                <!-- Brand -->
+                <a href="{{ route('admin.dashboard') }}" class="sidebar-brand-wrap flex flex-col items-start gap-1.5 px-2 py-1 group">
+                    <x-application-logo variant="mark" class="brand-logo-mark w-11 h-11 group-hover:scale-105 transition-transform duration-300" />
+                    <x-application-logo class="brand-logo-full h-9 w-auto group-hover:scale-105 transition-transform duration-300" />
+                    <div class="sidebar-brand-text">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#E1EEFA] text-[#2A81CB]">
+                            Quản trị hệ thống
+                        </span>
+                    </div>
+                </a>
+
+                <!-- Navigation Links -->
+                <nav class="space-y-1.5 flex flex-col items-center lg:items-stretch">
+                    <p class="sidebar-section-label px-3 pb-1 text-[10px] font-bold uppercase tracking-widest text-[#142B47]/50">
+                        Quản trị
+                    </p>
+
+                    <a href="{{ route('admin.dashboard') }}"
+                       title="Tổng quan"
+                       class="sidebar-nav-link {{ request()->routeIs('admin.dashboard') ? 'is-active' : '' }}">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v2a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 13a1 1 0 011-1h4a1 1 0 011 1v6a1 1 0 01-1 1h-4a1 1 0 01-1-1v-6z" />
+                        </svg>
+                        <span class="sidebar-nav-label">Tổng quan</span>
+                    </a>
+
+                    <a href="{{ route('admin.users.index') }}"
+                       title="Quản lý người dùng"
+                       class="sidebar-nav-link {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        <span class="sidebar-nav-label">Người dùng</span>
+                    </a>
+
+                    <a href="{{ route('admin.moderation.index') }}"
+                       title="Duyệt tin tuyển dụng"
+                       class="sidebar-nav-link {{ request()->routeIs('admin.moderation.*') ? 'is-active' : '' }}">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span class="sidebar-nav-label">Duyệt tin</span>
+                    </a>
+
+                    <a href="{{ route('admin.verifications.index') }}"
+                       title="Duyệt công ty"
+                       class="sidebar-nav-link {{ request()->routeIs('admin.verifications.*') ? 'is-active' : '' }}">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                        </svg>
+                        <span class="sidebar-nav-label">Duyệt công ty</span>
+                    </a>
+
+                    <p class="sidebar-section-label px-3 pt-4 pb-1 text-[10px] font-bold uppercase tracking-widest text-[#142B47]/50">
+                        Hệ thống
+                    </p>
+
+                    <a href="{{ url('/') }}" target="_blank"
+                       title="Trang chủ ứng viên"
+                       class="sidebar-nav-link">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                        <span class="sidebar-nav-label">Trang chủ</span>
+                    </a>
+                </nav>
             </div>
 
-            <!-- Navigation Links -->
-            <nav class="flex-1 px-4 py-6 space-y-1 text-sm font-medium">
-                <a href="{{ route('admin.dashboard') }}" 
-                   class="flex items-center px-3 py-2.5 rounded-lg transition-colors {{ request()->routeIs('admin.dashboard') ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
-                    </svg>
-                    Tổng quan (Dashboard)
-                </a>
-
-                <a href="{{ route('admin.users.index') }}" 
-                   class="flex items-center px-3 py-2.5 rounded-lg transition-colors {{ request()->routeIs('admin.users.*') ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
-                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                    </svg>
-                    Quản lý người dùng
-                </a>
-
-                <div class="pt-4 pb-2 text-xs font-semibold text-slate-400 uppercase tracking-wider px-3">
-                    Hệ thống
-                </div>
-
-                <a href="{{ url('/') }}" target="_blank"
-                   class="flex items-center px-3 py-2.5 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition-colors">
-                    <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
-                    </svg>
-                    Xem trang chủ ứng viên
-                </a>
-            </nav>
-
             <!-- User footer -->
-            <div class="p-4 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
-                <div class="text-xs">
-                    <p class="font-semibold text-white truncate max-w-[140px]">{{ auth()->user()?->name ?? 'Admin EAUT' }}</p>
-                    <p class="text-slate-400 truncate max-w-[140px]">{{ auth()->user()?->email ?? 'admin@eaut.edu.vn' }}</p>
+            <div class="w-full pt-4">
+                <div class="glass-inner sidebar-user-card p-3 space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-full bg-[#142B47] text-white font-bold flex items-center justify-center text-sm shrink-0">
+                            {{ mb_strtoupper(mb_substr(auth()->user()?->name ?? 'A', 0, 1, 'UTF-8'), 'UTF-8') }}
+                        </div>
+                        <div class="sidebar-user-meta min-w-0 flex-1">
+                            <p class="font-bold text-xs text-[#142B47] truncate">{{ auth()->user()?->name ?? 'Admin CVMOI' }}</p>
+                            <p class="text-[11px] text-[#142B47]/65 truncate">{{ auth()->user()?->email ?? 'admin@cvmoi.vn' }}</p>
+                        </div>
+                    </div>
+                    <form method="POST" action="{{ route('logout') }}" class="sidebar-user-meta">
+                        @csrf
+                        <button type="submit" title="Đăng xuất" class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-full bg-white/80 hover:bg-rose-50 text-rose-600 text-xs font-bold border border-white transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                            </svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
                 </div>
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" title="Đăng xuất" class="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition-colors">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
-                        </svg>
-                    </button>
-                </form>
             </div>
         </aside>
 
+        <!-- Mobile Top Bar -->
+        <header class="hyperos-mobile-topbar glass-nav md:hidden">
+            <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2">
+                <x-application-logo class="h-8 w-auto" />
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[#E1EEFA] text-[#2A81CB]">Admin</span>
+            </a>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="px-3.5 py-2 rounded-full bg-rose-50 text-rose-600 text-xs font-bold">
+                    Đăng xuất
+                </button>
+            </form>
+        </header>
+
         <!-- Main Content Area -->
-        <div class="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <div class="hyperos-workspace">
             <!-- Topbar -->
-            <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6">
-                <div class="flex items-center space-x-2 text-sm text-gray-500">
-                    <span class="font-medium text-gray-900">Quản Trị Viên</span>
-                    <span>/</span>
-                    <span class="text-gray-600">@yield('page_title', 'Hệ thống')</span>
-                </div>
-                <div class="flex items-center space-x-3">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                        Quyền: {{ strtoupper(auth()->user()?->role ?? 'ADMIN') }}
-                    </span>
-                </div>
-            </header>
+            <div class="hidden md:block hyperos-container pt-4">
+                <header class="glass-nav rounded-[24px] px-5 py-3 flex items-center justify-between">
+                    <div class="flex items-center space-x-2 text-xs font-semibold text-[#142B47]/70">
+                        <span class="font-bold text-[#142B47]">Quản Trị Viên</span>
+                        <span>/</span>
+                        <span class="text-[#2A81CB]">@yield('page_title', 'Hệ thống')</span>
+                    </div>
+                    <div class="flex items-center space-x-3">
+                        <span class="hyper-tag hyper-tag-primary">
+                            Quyền: {{ strtoupper(auth()->user()?->role ?? 'ADMIN') }}
+                        </span>
+                    </div>
+                </header>
+            </div>
 
             <!-- Alert Messages -->
-            <div class="px-6 pt-4">
+            <div class="hyperos-container pt-4">
                 @if($errors->any())
-                    <div class="mb-4 p-4 bg-rose-50 border-l-4 border-rose-500 text-rose-800 rounded-r-md">
+                    <div class="mb-4 p-4 rounded-[20px] glass-card border-rose-200 bg-rose-50/90 text-rose-900">
                         <div class="flex items-center mb-1">
-                            <svg class="w-5 h-5 mr-2 text-rose-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                            <svg class="w-5 h-5 mr-2 text-rose-600 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             <span class="font-bold text-xs uppercase">Vui lòng kiểm tra lại:</span>
                         </div>
-                        <ul class="list-disc pl-7 text-xs space-y-1">
+                        <ul class="list-disc pl-7 text-xs space-y-1 font-medium">
                             @foreach($errors->all() as $error)
                                 <li>{{ $error }}</li>
                             @endforeach
@@ -106,27 +167,27 @@
                 @endif
 
                 @if(session('success'))
-                    <div class="mb-4 flex items-center p-4 bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 rounded-r-md">
-                        <svg class="w-5 h-5 mr-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+                    <div class="mb-4 flex items-center p-4 rounded-[20px] glass-card border-emerald-200 bg-emerald-50/90 text-emerald-900 text-sm font-semibold">
+                        <svg class="w-5 h-5 mr-3 flex-shrink-0 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <span>{{ session('success') }}</span>
                     </div>
                 @endif
 
                 @if(session('error'))
-                    <div class="mb-4 flex items-center p-4 bg-rose-50 border-l-4 border-rose-500 text-rose-800 rounded-r-md">
-                        <svg class="w-5 h-5 mr-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"></path>
+                    <div class="mb-4 flex items-center p-4 rounded-[20px] glass-card border-rose-200 bg-rose-50/90 text-rose-900 text-sm font-semibold">
+                        <svg class="w-5 h-5 mr-3 flex-shrink-0 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <span>{{ session('error') }}</span>
                     </div>
                 @endif
 
                 @if(session('info'))
-                    <div class="mb-4 flex items-center p-4 bg-blue-50 border-l-4 border-blue-500 text-blue-800 rounded-r-md">
-                        <svg class="w-5 h-5 mr-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                    <div class="mb-4 flex items-center p-4 rounded-[20px] glass-card border-[#2A81CB]/30 bg-[#EAF2FA]/90 text-[#142B47] text-sm font-semibold">
+                        <svg class="w-5 h-5 mr-3 flex-shrink-0 text-[#2A81CB]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                         <span>{{ session('info') }}</span>
                     </div>
@@ -134,10 +195,38 @@
             </div>
 
             <!-- Page Content -->
-            <main class="flex-1 p-6">
+            <main class="flex-1 hyperos-container py-4">
                 @yield('content')
             </main>
         </div>
+
+        <!-- Mobile Bottom Floating Glass Dock -->
+        <nav class="hyperos-mobile-dock glass-nav md:hidden" aria-label="Điều hướng quản trị nhanh">
+            <a href="{{ route('admin.dashboard') }}" class="hyperos-dock-item {{ request()->routeIs('admin.dashboard') ? 'is-active' : '' }}">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 13a1 1 0 011-1h4a1 1 0 011 1v6a1 1 0 01-1 1h-4a1 1 0 01-1-1v-6z" />
+                </svg>
+                <span>Tổng quan</span>
+            </a>
+            <a href="{{ route('admin.users.index') }}" class="hyperos-dock-item {{ request()->routeIs('admin.users.*') ? 'is-active' : '' }}">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1z" />
+                </svg>
+                <span>Users</span>
+            </a>
+            <a href="{{ route('admin.moderation.index') }}" class="hyperos-dock-item {{ request()->routeIs('admin.moderation.*') ? 'is-active' : '' }}">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Duyệt tin</span>
+            </a>
+            <a href="{{ route('admin.verifications.index') }}" class="hyperos-dock-item {{ request()->routeIs('admin.verifications.*') ? 'is-active' : '' }}">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944" />
+                </svg>
+                <span>Công ty</span>
+            </a>
+        </nav>
     </div>
 </body>
 </html>

@@ -7,7 +7,6 @@ use App\Models\CandidateProfile;
 use App\Models\Company;
 use App\Models\Cv;
 use App\Models\Job;
-use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -16,6 +15,8 @@ use Tests\TestCase;
 
 class DoanCandidateFlowTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * UC1: Test Job Search, Filter, and Job Description Page.
      */
@@ -37,7 +38,7 @@ class DoanCandidateFlowTest extends TestCase
         // Test view job description
         $job = Job::first();
         if ($job) {
-            $jobResponse = $this->get('/jobs/' . $job->id);
+            $jobResponse = $this->get('/jobs/'.$job->id);
             $jobResponse->assertStatus(200);
             $jobResponse->assertSee($job->title);
             $jobResponse->assertSee('Mô tả công việc');
@@ -50,11 +51,12 @@ class DoanCandidateFlowTest extends TestCase
     public function test_candidate_can_apply_for_job_and_duplicate_is_prevented(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         // Create employer & company
         $employer = User::create([
             'name' => 'Tech Corp Employer',
-            'email' => 'employer_test_' . time() . '@example.com',
+            'email' => 'employer_test_'.time().'@example.com',
             'password' => bcrypt('password'),
             'role' => 'employer',
         ]);
@@ -67,7 +69,7 @@ class DoanCandidateFlowTest extends TestCase
 
         $job = Job::create([
             'company_id' => $company->id,
-            'title' => 'QA Tester ' . time(),
+            'title' => 'QA Tester '.time(),
             'category' => 'Công nghệ thông tin',
             'deadline' => now()->addDays(15),
             'location' => 'Hà Nội',
@@ -78,7 +80,7 @@ class DoanCandidateFlowTest extends TestCase
         // Create candidate
         $candidate = User::create([
             'name' => 'Candidate Tester',
-            'email' => 'candidate_test_' . time() . '@example.com',
+            'email' => 'candidate_test_'.time().'@example.com',
             'password' => bcrypt('password'),
             'role' => 'candidate',
         ]);
@@ -91,7 +93,7 @@ class DoanCandidateFlowTest extends TestCase
         $cvFile = UploadedFile::fake()->create('my_resume.pdf', 500, 'application/pdf');
 
         // 1. Submit application with new CV
-        $response = $this->actingAs($candidate)->post('/jobs/' . $job->id . '/apply', [
+        $response = $this->actingAs($candidate)->post('/jobs/'.$job->id.'/apply', [
             'cv_option' => 'new',
             'new_cv' => $cvFile,
             'cover_letter' => 'Em rất mong muốn ứng tuyển vị trí này.',
@@ -113,7 +115,7 @@ class DoanCandidateFlowTest extends TestCase
         ]);
 
         // 2. Chống nộp trùng (Duplicate Prevention): Try applying again
-        $duplicateResponse = $this->actingAs($candidate)->post('/jobs/' . $job->id . '/apply', [
+        $duplicateResponse = $this->actingAs($candidate)->post('/jobs/'.$job->id.'/apply', [
             'cv_option' => 'new',
             'new_cv' => UploadedFile::fake()->create('my_resume_2.pdf', 500, 'application/pdf'),
         ]);
@@ -127,10 +129,11 @@ class DoanCandidateFlowTest extends TestCase
     public function test_candidate_profile_and_max_5_cv_limit(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
 
         $candidate = User::create([
             'name' => 'Đoàn Test Profile',
-            'email' => 'doan_profile_' . time() . '@example.com',
+            'email' => 'doan_profile_'.time().'@example.com',
             'phone' => '0912345678',
             'password' => bcrypt('password'),
             'role' => 'candidate',
@@ -173,9 +176,9 @@ class DoanCandidateFlowTest extends TestCase
         $this->assertEquals(5, $profile->cvs()->count());
 
         // 4. Try uploading 6th CV -> Must be BLOCKED with error message
-        $sixthCvFile = UploadedFile::fake()->create("cv_test_6.pdf", 100, 'application/pdf');
+        $sixthCvFile = UploadedFile::fake()->create('cv_test_6.pdf', 100, 'application/pdf');
         $overflowResponse = $this->actingAs($candidate)->post('/candidate/cvs', [
-            'cv_title' => "CV Phiên bản 6",
+            'cv_title' => 'CV Phiên bản 6',
             'cv_file' => $sixthCvFile,
         ]);
 

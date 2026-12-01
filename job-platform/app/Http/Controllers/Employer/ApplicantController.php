@@ -7,6 +7,7 @@ use App\Models\Application;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -20,17 +21,24 @@ class ApplicantController extends Controller
                 ->with('status', 'Vui lòng tạo hồ sơ công ty trước khi xem ứng viên.');
         }
 
+        $rawStatus = $request->input('status');
+        $status = is_scalar($rawStatus) && in_array((string) $rawStatus, ['pending', 'reviewing', 'shortlisted', 'rejected', 'hired'], true)
+            ? (string) $rawStatus
+            : null;
+        $rawSearch = $request->input('search');
+        $search = is_scalar($rawSearch) ? trim((string) $rawSearch) : '';
+
         $applications = Application::query()
             ->with(['candidate', 'job'])
             ->whereHas('job', fn ($query) => $query->where('company_id', $company->id))
-            ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')->toString()))
-            ->when($request->filled('search'), function ($query) use ($request): void {
-                $search = $request->string('search')->toString();
-                $query->where(function ($matches) use ($search): void {
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->when($search !== '', function ($query) use ($search): void {
+                $escapedSearch = addcslashes($search, '%_\\');
+                $query->where(function ($matches) use ($escapedSearch): void {
                     $matches->whereHas('candidate', fn ($candidate) => $candidate
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%"))
-                        ->orWhereHas('job', fn ($job) => $job->where('title', 'like', "%{$search}%"));
+                        ->where('name', 'like', "%{$escapedSearch}%")
+                        ->orWhere('email', 'like', "%{$escapedSearch}%"))
+                        ->orWhereHas('job', fn ($job) => $job->where('title', 'like', "%{$escapedSearch}%"));
                 });
             })
             ->latest()
@@ -65,10 +73,16 @@ class ApplicantController extends Controller
     {
         $this->authorizeApplication($request, $application);
 
-        $path = ltrim(str_replace('storage/', '', (string) $application->cv_url), '/');
-        abort_unless($path !== '' && Storage::disk('public')->exists($path), 404);
+        $path = ltrim((string) preg_replace('#^/?storage/#', '', (string) $application->cv_url), '/');
+        abort_unless($path !== '', 404);
 
-        return Storage::disk('public')->download($path);
+        $disk = Storage::disk('local')->exists($path) ? 'local' : 'public';
+        abort_unless(Storage::disk($disk)->exists($path), 404);
+
+        $candidateSlug = Str::slug($application->candidate?->name ?? 'ung-vien') ?: 'ung-vien';
+        $extension = pathinfo($path, PATHINFO_EXTENSION) ?: 'pdf';
+
+        return Storage::disk($disk)->download($path, "cv-{$candidateSlug}.{$extension}");
     }
 
     private function authorizeApplication(Request $request, Application $application): void

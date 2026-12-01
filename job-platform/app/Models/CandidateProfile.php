@@ -60,52 +60,55 @@ class CandidateProfile extends Model
 
     /**
      * Calculate and store the profile completion percentage.
-     * Returns the completion score (0‑100).
+     * Returns the completion score (0-100).
      */
-    public function recalculateCompletionScore(): int
+    public function recalculateCompletionScore(?bool $hasCvs = null): int
     {
         $score = 0;
         $user = $this->user;
 
-        // Basic info (name, email, phone) – up to 15%
-        if ($user && !empty($user->name) && !empty($user->email) && !empty($user->phone)) {
+        // Basic info (name, email, phone) - up to 15%
+        if ($user && ! empty($user->name) && ! empty($user->email) && ! empty($user->phone)) {
             $score += 15;
-        } elseif ($user && (!empty($user->name) || !empty($user->phone))) {
+        } elseif ($user && (! empty($user->name) || ! empty($user->phone))) {
             $score += 8;
         }
 
-        // Avatar – 15%
-        if (!empty($this->avatar_url)) {
+        // Avatar - 15%
+        if (! empty($this->avatar_url)) {
             $score += 15;
         }
 
-        // Career summary – 15%
-        if (!empty(trim($this->career_summary ?? ''))) {
+        // Career summary - 15%
+        if (! empty(trim((string) ($this->career_summary ?? '')))) {
             $score += 15;
         }
 
-        // Skills – 15%
-        if (!empty(trim($this->skills ?? ''))) {
+        // Skills - 15%
+        if (! empty(trim((string) ($this->skills ?? '')))) {
             $score += 15;
         }
 
-        // Experience – 15%
-        if (!empty(trim($this->experience ?? ''))) {
+        // Experience - 15%
+        if (! empty(trim((string) ($this->experience ?? '')))) {
             $score += 15;
         }
 
-        // Education – 10%
-        if (!empty(trim($this->education ?? ''))) {
+        // Education - 10%
+        if (! empty(trim((string) ($this->education ?? '')))) {
             $score += 10;
         }
 
-        // At least one CV uploaded – 15%
-        if ($this->cvs()->exists()) {
+        // At least one CV uploaded - 15%
+        $hasAnyCv = $hasCvs ?? $this->cvs()->exists();
+        if ($hasAnyCv) {
             $score += 15;
         }
 
         $this->completion_score = min(100, $score);
-        $this->save();
+        if ($this->isDirty('completion_score') || ! $this->exists) {
+            $this->save();
+        }
 
         return $this->completion_score;
     }

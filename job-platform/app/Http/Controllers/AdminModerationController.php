@@ -27,12 +27,14 @@ class AdminModerationController extends Controller
     {
         $this->ensureAdminRole();
 
-        $statusFilter = $request->query('status', 'pending');
+        $rawStatus = $request->query('status', 'pending');
+        $statusFilter = is_scalar($rawStatus) ? (string) $rawStatus : 'pending';
         if ($statusFilter !== 'all' && ! in_array($statusFilter, self::MODERATABLE_STATUSES, true)) {
             $statusFilter = 'pending';
         }
 
-        $search = trim((string) $request->query('search', ''));
+        $rawSearch = $request->query('search', '');
+        $search = is_scalar($rawSearch) ? trim((string) $rawSearch) : '';
 
         $query = Job::with('company')->where('status', '!=', 'draft');
 
@@ -41,12 +43,13 @@ class AdminModerationController extends Controller
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('category', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%")
-                    ->orWhereHas('company', function ($companyQuery) use ($search) {
-                        $companyQuery->where('company_name', 'like', "%{$search}%");
+            $escapedSearch = addcslashes($search, '%_\\');
+            $query->where(function ($q) use ($escapedSearch) {
+                $q->where('title', 'like', "%{$escapedSearch}%")
+                    ->orWhere('category', 'like', "%{$escapedSearch}%")
+                    ->orWhere('location', 'like', "%{$escapedSearch}%")
+                    ->orWhereHas('company', function ($companyQuery) use ($escapedSearch) {
+                        $companyQuery->where('company_name', 'like', "%{$escapedSearch}%");
                     });
             });
         }
@@ -99,6 +102,8 @@ class AdminModerationController extends Controller
     {
         $this->ensureAdminRole();
 
+        abort_if($job->status === 'draft', 404);
+
         $job->load('company.user');
 
         $auditLogs = AuditLog::with('admin')
@@ -120,6 +125,12 @@ class AdminModerationController extends Controller
     public function approve(Request $request, Job $job): RedirectResponse
     {
         $this->ensureAdminRole();
+
+        if ($job->status === 'draft') {
+            return redirect()
+                ->route('admin.moderation.index')
+                ->with('error', 'Tin tuyển dụng đang ở trạng thái Bản nháp, chưa được gửi duyệt.');
+        }
 
         if ($job->status === 'banned') {
             return redirect()
@@ -160,6 +171,12 @@ class AdminModerationController extends Controller
     {
         $this->ensureAdminRole();
 
+        if ($job->status === 'draft') {
+            return redirect()
+                ->route('admin.moderation.index')
+                ->with('error', 'Tin tuyển dụng đang ở trạng thái Bản nháp, chưa được gửi duyệt.');
+        }
+
         if ($job->status === 'banned') {
             return redirect()
                 ->route('admin.moderation.show', $job)
@@ -182,6 +199,12 @@ class AdminModerationController extends Controller
     {
         $this->ensureAdminRole();
 
+        if ($job->status === 'draft') {
+            return redirect()
+                ->route('admin.moderation.index')
+                ->with('error', 'Tin tuyển dụng đang ở trạng thái Bản nháp, chưa được gửi duyệt.');
+        }
+
         if ($job->status === 'banned') {
             return redirect()
                 ->route('admin.moderation.show', $job)
@@ -203,6 +226,12 @@ class AdminModerationController extends Controller
     public function ban(Request $request, Job $job): RedirectResponse
     {
         $this->ensureAdminRole();
+
+        if ($job->status === 'draft') {
+            return redirect()
+                ->route('admin.moderation.index')
+                ->with('error', 'Tin tuyển dụng đang ở trạng thái Bản nháp, chưa được gửi duyệt.');
+        }
 
         if ($job->status === 'banned') {
             return redirect()
@@ -243,17 +272,19 @@ class AdminModerationController extends Controller
     private function applyModerationAction(Job $job, string $newStatus, string $auditAction, ?string $reason): void
     {
         DB::transaction(function () use ($job, $newStatus, $auditAction, $reason): void {
-            $job->status = $newStatus;
-            $job->save();
+            $lockedJob = Job::query()->lockForUpdate()->findOrFail($job->id);
+            abort_if($lockedJob->status === 'banned' || $lockedJob->status === 'draft', 409, 'Trạng thái tin tuyển dụng không hợp lệ để kiểm duyệt.');
+
+            $lockedJob->status = $newStatus;
+            $lockedJob->save();
 
             AuditLog::create([
                 'admin_id' => Auth::id(),
                 'target_type' => 'job',
-                'target_id' => $job->id,
+                'target_id' => $lockedJob->id,
                 'action' => $auditAction,
                 'reason' => $reason,
             ]);
         });
     }
 }
-

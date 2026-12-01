@@ -4,16 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Models\CandidateProfile;
 use App\Models\Cv;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class CvController extends Controller
 {
     /**
      * UC9: Danh sách quản lý tối đa 5 CV.
      */
-    public function index()
+    public function index(): View
     {
         $user = Auth::user();
 
@@ -32,7 +39,7 @@ class CvController extends Controller
     /**
      * UC9: Upload CV mới (Giới hạn nghiêm ngặt tối đa 5 CV).
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $user = Auth::user();
 
@@ -41,16 +48,15 @@ class CvController extends Controller
             ['completion_score' => 0]
         );
 
-        // KIỂM TRA CHẶN: Tối đa 5 CV
         $currentCount = $profile->cvs()->count();
         if ($currentCount >= 5) {
             return back()->with('error', 'Bạn đã lưu tối đa 5 CV! Vui lòng xóa bớt CV cũ trước khi tải lên CV mới.');
         }
 
-        $request->validate([
-            'cv_title' => 'required|string|max:150',
-            'cv_file' => 'required|file|mimes:pdf,doc,docx|max:5120', // max 5MB
-            'is_default' => 'nullable|boolean',
+        $validated = $request->validate([
+            'cv_title' => ['required', 'string', 'max:150'],
+            'cv_file' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:5120'],
+            'is_default' => ['nullable', 'boolean'],
         ], [
             'cv_title.required' => 'Vui lòng nhập tên gợi nhớ cho CV.',
             'cv_title.max' => 'Tên gợi nhớ không được vượt quá 150 ký tự.',
@@ -60,31 +66,54 @@ class CvController extends Controller
         ]);
 
         $file = $request->file('cv_file');
-        $extension = $file->getClientOriginalExtension();
-        $filename = 'cv_' . $user->id . '_' . time() . '.' . $extension;
+        $extension = strtolower($file->getClientOriginalExtension());
+        $filename = sprintf('cv_%d_%s.%s', $user->id, Str::uuid(), $extension);
 
-        // Lưu file vào thư mục storage/app/public/cvs
-        $path = $file->storeAs('cvs', $filename, 'public');
-        $cvUrl = 'storage/' . $path;
-
-        // Xác định xem có đặt làm mặc định không
-        $isDefault = $request->boolean('is_default') || $currentCount === 0;
-
-        if ($isDefault) {
-            // Đặt các CV khác thành không mặc định
-            $profile->cvs()->update(['is_default' => false]);
+        // Lưu trên disk private ('local') để tránh truy cập công khai không xác thực
+        $path = $file->storeAs('cvs', $filename, 'local');
+        if ($path === false) {
+            throw new RuntimeException('Không thể lưu file CV tải lên.');
         }
 
-        Cv::create([
-            'candidate_profile_id' => $profile->id,
-            'cv_title' => $request->cv_title,
-            'cv_url' => $cvUrl,
-            'file_size' => $file->getSize(),
-            'is_default' => $isDefault,
-        ]);
+        $limitExceeded = false;
 
-        // Tính lại điểm hoàn thiện
-        $profile->recalculateCompletionScore();
+        try {
+            DB::transaction(function () use ($user, $profile, $validated, $request, $path, $file, &$limitExceeded): void {
+                $lockedProfile = CandidateProfile::query()->lockForUpdate()->findOrFail($profile->id);
+                $lockedCount = $lockedProfile->cvs()->count();
+
+                if ($lockedCount >= 5) {
+                    $limitExceeded = true;
+
+                    return;
+                }
+
+                $isDefault = $request->boolean('is_default') || $lockedCount === 0;
+                if ($isDefault) {
+                    $lockedProfile->cvs()->update(['is_default' => false]);
+                }
+
+                Cv::create([
+                    'candidate_profile_id' => $lockedProfile->id,
+                    'cv_title' => $validated['cv_title'],
+                    'cv_url' => $path,
+                    'file_size' => $file->getSize(),
+                    'is_default' => $isDefault,
+                ]);
+
+                $lockedProfile->setRelation('user', $user);
+                $lockedProfile->recalculateCompletionScore(true);
+            });
+        } catch (Throwable $e) {
+            Storage::disk('local')->delete($path);
+            throw $e;
+        }
+
+        if ($limitExceeded) {
+            Storage::disk('local')->delete($path);
+
+            return back()->with('error', 'Bạn đã lưu tối đa 5 CV! Vui lòng xóa bớt CV cũ trước khi tải lên CV mới.');
+        }
 
         return redirect()->route('candidate.cvs.index')->with('success', 'Tải lên CV thành công!');
     }
@@ -92,21 +121,20 @@ class CvController extends Controller
     /**
      * UC9: Đặt CV làm mặc định.
      */
-    public function setDefault(Cv $cv)
+    public function setDefault(Cv $cv): RedirectResponse
     {
         $user = Auth::user();
-        $profile = $user->candidateProfile;
+        $profile = $user?->candidateProfile;
 
-        if (!$profile || $cv->candidate_profile_id !== $profile->id) {
+        if (! $profile || (int) $cv->candidate_profile_id !== (int) $profile->id) {
             abort(403, 'Bạn không có quyền thực hiện thao tác này.');
         }
 
-        // Bỏ mặc định tất cả CV của ứng viên này
-        $profile->cvs()->update(['is_default' => false]);
-
-        // Đặt CV này làm mặc định
-        $cv->is_default = true;
-        $cv->save();
+        DB::transaction(function () use ($profile, $cv): void {
+            $profile->cvs()->update(['is_default' => false]);
+            $cv->is_default = true;
+            $cv->save();
+        });
 
         return back()->with('success', "Đã đặt CV '{$cv->cv_title}' làm CV chính mặc định.");
     }
@@ -114,62 +142,75 @@ class CvController extends Controller
     /**
      * UC9: Xóa CV.
      */
-    public function destroy(Cv $cv)
+    public function destroy(Cv $cv): RedirectResponse
     {
         $user = Auth::user();
-        $profile = $user->candidateProfile;
+        $profile = $user?->candidateProfile;
 
-        if (!$profile || $cv->candidate_profile_id !== $profile->id) {
+        if (! $profile || (int) $cv->candidate_profile_id !== (int) $profile->id) {
             abort(403, 'Bạn không có quyền xóa CV này.');
         }
 
         $wasDefault = $cv->is_default;
+        $rawUrl = (string) $cv->cv_url;
 
-        // Xóa file vật lý
-        if ($cv->cv_url && str_starts_with($cv->cv_url, 'storage/')) {
-            $relativePath = str_replace('storage/', '', $cv->cv_url);
-            Storage::disk('public')->delete($relativePath);
-        }
+        DB::transaction(function () use ($cv, $profile, $wasDefault): void {
+            $cv->delete();
 
-        // Xóa bản ghi DB
-        $cv->delete();
+            if ($wasDefault) {
+                $latestCv = $profile->cvs()->first();
+                if ($latestCv) {
+                    $latestCv->is_default = true;
+                    $latestCv->save();
+                }
+            }
 
-        // Nếu vừa xóa CV mặc định, tự động gán CV gần nhất làm mặc định
-        if ($wasDefault) {
-            $latestCv = $profile->cvs()->first();
-            if ($latestCv) {
-                $latestCv->is_default = true;
-                $latestCv->save();
+            $profile->recalculateCompletionScore();
+        });
+
+        if ($rawUrl !== '') {
+            $relativePath = ltrim((string) preg_replace('#^/?storage/#', '', $rawUrl), '/');
+            if ($relativePath !== '') {
+                Storage::disk('local')->delete($relativePath);
+                Storage::disk('public')->delete($relativePath);
             }
         }
-
-        // Cập nhật lại điểm hoàn thiện
-        $profile->recalculateCompletionScore();
 
         return back()->with('success', 'Đã xóa CV thành công.');
     }
 
     /**
-     * UC9: Tải xuống file CV.
+     * UC9: Tải xuống file CV (kiểm tra quyền sở hữu chặt chẽ).
      */
-    public function download(Cv $cv)
+    public function download(Cv $cv): StreamedResponse
     {
         $user = Auth::user();
+        abort_unless($user !== null, 403);
 
-        // Ứng viên sở hữu CV hoặc admin có thể tải
-        $isOwner = $user && $user->candidateProfile && $user->candidateProfile->id === $cv->candidate_profile_id;
-        $isAdmin = $user && $user->isAdmin();
-        $isEmployer = $user && $user->isEmployer();
+        $isOwner = $user->candidateProfile && (int) $user->candidateProfile->id === (int) $cv->candidate_profile_id;
+        $isAdmin = $user->isAdmin();
+        $isAuthorizedEmployer = $user->isEmployer()
+            && $user->company
+            && $cv->applications()
+                ->whereHas('job', fn ($q) => $q->where('company_id', $user->company->id))
+                ->exists();
 
-        if (!$isOwner && !$isAdmin && !$isEmployer) {
+        if (! $isOwner && ! $isAdmin && ! $isAuthorizedEmployer) {
             abort(403, 'Bạn không có quyền truy cập CV này.');
         }
 
-        if (str_starts_with($cv->cv_url, 'storage/')) {
-            $relativePath = str_replace('storage/', '', $cv->cv_url);
-            if (Storage::disk('public')->exists($relativePath)) {
-                return Storage::disk('public')->download($relativePath, $cv->cv_title . '.' . pathinfo($relativePath, PATHINFO_EXTENSION));
-            }
+        $relativePath = ltrim((string) preg_replace('#^/?storage/#', '', (string) $cv->cv_url), '/');
+        if ($relativePath === '') {
+            abort(404, 'Tệp CV không tồn tại trên hệ thống.');
+        }
+
+        $disk = Storage::disk('local')->exists($relativePath) ? 'local' : 'public';
+
+        if (Storage::disk($disk)->exists($relativePath)) {
+            $safeTitle = Str::slug($cv->cv_title) ?: 'cv';
+            $extension = pathinfo($relativePath, PATHINFO_EXTENSION) ?: 'pdf';
+
+            return Storage::disk($disk)->download($relativePath, "{$safeTitle}.{$extension}");
         }
 
         abort(404, 'Tệp CV không tồn tại trên hệ thống.');

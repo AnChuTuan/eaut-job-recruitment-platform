@@ -27,11 +27,11 @@ class CompanyProfileController extends Controller
             'address' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:150'],
             'phone' => ['nullable', 'string', 'max:20'],
-            'website' => ['nullable', 'url', 'max:255'],
+            'website' => ['nullable', 'url:http,https', 'max:255'],
             'industry' => ['nullable', 'string', 'max:100'],
             'company_size' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:10000'],
-            'logo' => ['nullable', 'image', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
         ]);
 
         $company = Company::firstOrNew(['user_id' => $request->user()->id]);

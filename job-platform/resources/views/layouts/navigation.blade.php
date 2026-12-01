@@ -5,15 +5,15 @@
             <div class="flex">
                 <!-- Logo -->
                 <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}">
-                        <x-application-logo class="block h-9 text-brand-navy" />
+                    <a href="{{ route('dashboard') }}" aria-label="CVMOI Bảng điều khiển">
+                        <x-application-logo class="block h-9 w-auto" />
                     </a>
                 </div>
 
                 <!-- Navigation Links -->
                 <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                        {{ __('Dashboard') }}
+                        Bảng điều khiển
                     </x-nav-link>
                     @if (Auth::user()?->role === 'employer')
                         <x-nav-link :href="route('employer.company.edit')" :active="request()->routeIs('employer.company.*')">
@@ -48,7 +48,7 @@
 
                         <x-slot name="content">
                             <x-dropdown-link :href="route('profile.edit')">
-                                {{ __('Profile') }}
+                                Tài khoản
                             </x-dropdown-link>
 
                             <!-- Authentication -->
@@ -58,7 +58,7 @@
                                 <x-dropdown-link :href="route('logout')"
                                         onclick="event.preventDefault();
                                                     this.closest('form').submit();">
-                                    {{ __('Log Out') }}
+                                    Đăng xuất
                                 </x-dropdown-link>
                             </form>
                         </x-slot>

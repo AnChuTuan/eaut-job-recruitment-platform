@@ -1,12 +1,18 @@
 <?php
 
-use App\Http\Controllers\CompanyVerificationController;
-use App\Http\Controllers\Employer\ApplicantController;
-use App\Http\Controllers\Employer\CompanyProfileController;
-use App\Http\Controllers\ProfileController;
-use App\Http\Middleware\AdminMiddleware;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AdminModerationController;
+use App\Http\Controllers\ApplicationController;
+use App\Http\Controllers\CandidateProfileController;
+use App\Http\Controllers\CompanyVerificationController;
+use App\Http\Controllers\CvController;
+use App\Http\Controllers\Employer\ApplicantController;
+use App\Http\Controllers\Employer\CompanyProfileController;
+use App\Http\Controllers\EmployerJobController;
+use App\Http\Controllers\JobController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Middleware\AdminMiddleware;
 
 Route::get('/', function () {
     return view('landing');
@@ -23,59 +29,63 @@ Route::middleware('auth')->group(function () {
 });
 
 /* ========================================================================= */
-/* --- PHẦN PHỤ TRÁCH CỦA ĐOÀN (feature/doan)                                */
-/* --- UC1: Search Job & View JD                                             */
-/* --- UC2: Apply for Job                                                    */
-/* --- UC9: Manage Candidate Profile & CVs                                   */
+/* --- PHẦN PHỤ TRÁCH CỦA ĐOÀN (feature/doan) */
+/* --- UC1: Search Job & View JD */
+/* --- UC2: Apply for Job */
+/* --- UC9: Manage Candidate Profile & CVs */
 /* ========================================================================= */
 
 // Tìm kiếm việc làm & Xem chi tiết JD (UC1)
-Route::get('/jobs', [\App\Http\Controllers\JobController::class, 'index'])->name('jobs.index');
-Route::get('/jobs/{job}', [\App\Http\Controllers\JobController::class, 'show'])->name('jobs.show');
+Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
+Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
 
 // Nộp đơn ứng tuyển (UC2)
-Route::post('/jobs/{job}/apply', [\App\Http\Controllers\ApplicationController::class, 'store'])
-    ->middleware(['auth'])
+Route::post('/jobs/{job}/apply', [ApplicationController::class, 'store'])
+    ->middleware(['auth', 'role:candidate'])
     ->name('jobs.apply');
 
 // Quản lý việc làm đã ứng tuyển (UC2)
-Route::get('/my-applications', [\App\Http\Controllers\ApplicationController::class, 'index'])
-    ->middleware(['auth'])
+Route::get('/my-applications', [ApplicationController::class, 'index'])
+    ->middleware(['auth', 'role:candidate'])
     ->name('candidate.applications.index');
+
+Route::get('/my-applications/{application}/cv', [ApplicationController::class, 'downloadCv'])
+    ->middleware(['auth', 'role:candidate'])
+    ->name('candidate.applications.cv');
 
 // Quản lý Hồ sơ cá nhân ứng viên & CVs (UC9)
 Route::middleware(['auth', 'role:candidate'])->prefix('candidate')->name('candidate.')->group(function () {
-    Route::get('/profile', [\App\Http\Controllers\CandidateProfileController::class, 'edit'])->name('profile');
-    Route::put('/profile', [\App\Http\Controllers\CandidateProfileController::class, 'update'])->name('profile.update');
+    Route::get('/profile', [CandidateProfileController::class, 'edit'])->name('profile');
+    Route::put('/profile', [CandidateProfileController::class, 'update'])->name('profile.update');
 
     // Quản lý CVs (Tối đa 5 CV) (UC9)
-    Route::get('/cvs', [\App\Http\Controllers\CvController::class, 'index'])->name('cvs.index');
-    Route::post('/cvs', [\App\Http\Controllers\CvController::class, 'store'])->name('cvs.store');
-    Route::post('/cvs/{cv}/default', [\App\Http\Controllers\CvController::class, 'setDefault'])->name('cvs.default');
-    Route::delete('/cvs/{cv}', [\App\Http\Controllers\CvController::class, 'destroy'])->name('cvs.destroy');
-    Route::get('/cvs/{cv}/download', [\App\Http\Controllers\CvController::class, 'download'])->name('cvs.download');
-    });
+    Route::get('/cvs', [CvController::class, 'index'])->name('cvs.index');
+    Route::post('/cvs', [CvController::class, 'store'])->name('cvs.store');
+    Route::post('/cvs/{cv}/default', [CvController::class, 'setDefault'])->name('cvs.default');
+    Route::delete('/cvs/{cv}', [CvController::class, 'destroy'])->name('cvs.destroy');
+    Route::get('/cvs/{cv}/download', [CvController::class, 'download'])->name('cvs.download');
+});
 
 // === TÀI: UC7 - Post Jobs (Employer) ===
-Route::middleware(['auth','role:employer'])->prefix('employer/jobs')->name('employer.jobs.')->group(function () {
-    Route::get('/', [\App\Http\Controllers\EmployerJobController::class, 'index'])->name('index');
-    Route::get('/create', [\App\Http\Controllers\EmployerJobController::class, 'create'])->name('create');
-    Route::post('/', [\App\Http\Controllers\EmployerJobController::class, 'store'])->name('store');
-    Route::get('/{job}/edit', [\App\Http\Controllers\EmployerJobController::class, 'edit'])->name('edit');
-    Route::put('/{job}', [\App\Http\Controllers\EmployerJobController::class, 'update'])->name('update');
-    Route::delete('/{job}', [\App\Http\Controllers\EmployerJobController::class, 'destroy'])->name('destroy');
-    Route::get('/{job}/preview', [\App\Http\Controllers\EmployerJobController::class, 'preview'])->name('preview');
-    Route::patch('/{job}/submit', [\App\Http\Controllers\EmployerJobController::class, 'submit'])->name('submit');
+Route::middleware(['auth', 'role:employer'])->prefix('employer/jobs')->name('employer.jobs.')->group(function () {
+    Route::get('/', [EmployerJobController::class, 'index'])->name('index');
+    Route::get('/create', [EmployerJobController::class, 'create'])->name('create');
+    Route::post('/', [EmployerJobController::class, 'store'])->name('store');
+    Route::get('/{job}/edit', [EmployerJobController::class, 'edit'])->name('edit');
+    Route::put('/{job}', [EmployerJobController::class, 'update'])->name('update');
+    Route::delete('/{job}', [EmployerJobController::class, 'destroy'])->name('destroy');
+    Route::get('/{job}/preview', [EmployerJobController::class, 'preview'])->name('preview');
+    Route::patch('/{job}/submit', [EmployerJobController::class, 'submit'])->name('submit');
 });
 
 // === TÀI: UC8 - Approve Job Posts (Admin) ===
-Route::middleware(['auth','role:admin'])->prefix('admin/moderation')->name('admin.moderation.')->group(function () {
-    Route::get('/', [\App\Http\Controllers\AdminModerationController::class, 'index'])->name('index');
-    Route::get('/{job}', [\App\Http\Controllers\AdminModerationController::class, 'show'])->name('show');
-    Route::patch('/{job}/approve', [\App\Http\Controllers\AdminModerationController::class, 'approve'])->name('approve');
-    Route::patch('/{job}/reject', [\App\Http\Controllers\AdminModerationController::class, 'reject'])->name('reject');
-    Route::patch('/{job}/request-revision', [\App\Http\Controllers\AdminModerationController::class, 'requestRevision'])->name('request-revision');
-    Route::patch('/{job}/ban', [\App\Http\Controllers\AdminModerationController::class, 'ban'])->name('ban');
+Route::middleware(['auth', 'role:admin'])->prefix('admin/moderation')->name('admin.moderation.')->group(function () {
+    Route::get('/', [AdminModerationController::class, 'index'])->name('index');
+    Route::get('/{job}', [AdminModerationController::class, 'show'])->name('show');
+    Route::patch('/{job}/approve', [AdminModerationController::class, 'approve'])->name('approve');
+    Route::patch('/{job}/reject', [AdminModerationController::class, 'reject'])->name('reject');
+    Route::patch('/{job}/request-revision', [AdminModerationController::class, 'requestRevision'])->name('request-revision');
+    Route::patch('/{job}/ban', [AdminModerationController::class, 'ban'])->name('ban');
 });
 // === END TÀI ===
 Route::middleware(['auth', 'role:employer'])->prefix('employer')->name('employer.')->group(function () {

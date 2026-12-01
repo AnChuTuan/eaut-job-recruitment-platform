@@ -8,8 +8,10 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use RuntimeException;
+use Throwable;
 
 class CompanyVerificationController extends Controller
 {
@@ -40,26 +42,31 @@ class CompanyVerificationController extends Controller
             throw new RuntimeException('Không thể lưu giấy phép công ty.');
         }
 
-        $oldPath = DB::transaction(function () use ($company, $path): ?string {
-            $lockedCompany = Company::query()->lockForUpdate()->findOrFail($company->id);
-            $verification = $lockedCompany->verifications()->where('status', 'pending')->lockForUpdate()->latest()->first();
-            if ($verification) {
-                $oldPath = $verification->supporting_documents;
-                $verification->update([
-                    'supporting_documents' => $path,
-                    'rejection_reason' => null,
-                ]);
-            } else {
-                $oldPath = null;
-                $lockedCompany->verifications()->create([
-                    'supporting_documents' => $path,
-                    'status' => 'pending',
-                ]);
-            }
-            $lockedCompany->update(['verification_status' => 'pending']);
+        try {
+            $oldPath = DB::transaction(function () use ($company, $path): ?string {
+                $lockedCompany = Company::query()->lockForUpdate()->findOrFail($company->id);
+                $verification = $lockedCompany->verifications()->where('status', 'pending')->lockForUpdate()->latest()->first();
+                if ($verification) {
+                    $oldPath = $verification->supporting_documents;
+                    $verification->update([
+                        'supporting_documents' => $path,
+                        'rejection_reason' => null,
+                    ]);
+                } else {
+                    $oldPath = null;
+                    $lockedCompany->verifications()->create([
+                        'supporting_documents' => $path,
+                        'status' => 'pending',
+                    ]);
+                }
+                $lockedCompany->update(['verification_status' => 'pending']);
 
-            return $oldPath;
-        });
+                return $oldPath;
+            });
+        } catch (Throwable $e) {
+            Storage::disk('local')->delete($path);
+            throw $e;
+        }
         if ($oldPath) {
             Storage::disk('local')->delete($oldPath);
         }
@@ -69,9 +76,14 @@ class CompanyVerificationController extends Controller
 
     public function adminIndex(Request $request): View
     {
+        $status = $request->input('status');
+        $status = is_scalar($status) && in_array((string) $status, ['pending', 'verified', 'rejected'], true)
+            ? (string) $status
+            : null;
+
         $verifications = CompanyVerification::query()
             ->with('company')
-            ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')))
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderBy('created_at')
             ->paginate(15)
@@ -89,9 +101,13 @@ class CompanyVerificationController extends Controller
 
     public function downloadDocument(CompanyVerification $verification)
     {
-        abort_unless(Storage::disk('local')->exists($verification->supporting_documents), 404);
+        $docPath = (string) $verification->supporting_documents;
+        abort_unless($docPath !== '' && Storage::disk('local')->exists($docPath), 404);
 
-        return Storage::disk('local')->download($verification->supporting_documents);
+        $companySlug = Str::slug($verification->company?->company_name ?? 'company') ?: 'company';
+        $extension = pathinfo($docPath, PATHINFO_EXTENSION) ?: 'pdf';
+
+        return Storage::disk('local')->download($docPath, "giay-phep-{$companySlug}.{$extension}");
     }
 
     public function approve(Request $request, CompanyVerification $verification): RedirectResponse

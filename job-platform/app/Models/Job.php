@@ -81,27 +81,34 @@ class Job extends Model
      */
     public function getFormattedSalaryAttribute(): string
     {
-        if (empty($this->salary_min) && empty($this->salary_max)) {
+        $min = $this->salary_min !== null && (float) $this->salary_min > 0 ? (float) $this->salary_min : null;
+        $max = $this->salary_max !== null && (float) $this->salary_max > 0 ? (float) $this->salary_max : null;
+
+        if ($min === null && $max === null) {
             return 'Thỏa thuận';
         }
 
-        $formatNumber = function ($val) {
-            if ($val >= 1000000) {
+        $currency = $this->currency ?: 'VND';
+
+        $formatNumber = function (float $val) use ($currency): string {
+            if ($currency === 'VND' && $val >= 1000000) {
                 $mil = $val / 1000000;
+
                 return rtrim(rtrim(number_format($mil, 1, '.', ''), '0'), '.') . ' triệu';
             }
-            return number_format($val, 0, ',', '.') . ' ' . $this->currency;
+
+            return number_format($val, 0, ',', '.');
         };
 
-        if ($this->salary_min && $this->salary_max) {
-            return $formatNumber($this->salary_min) . ' - ' . $formatNumber($this->salary_max) . ' ' . $this->currency;
+        if ($min !== null && $max !== null) {
+            return $formatNumber($min) . ' - ' . $formatNumber($max) . ' ' . $currency;
         }
 
-        if ($this->salary_min) {
-            return 'Từ ' . $formatNumber($this->salary_min) . ' ' . $this->currency;
+        if ($min !== null) {
+            return 'Từ ' . $formatNumber($min) . ' ' . $currency;
         }
 
         // Only salary_max is set
-        return 'Đến ' . $formatNumber($this->salary_max) . ' ' . $this->currency;
+        return 'Đến ' . $formatNumber($max) . ' ' . $currency;
     }
 }

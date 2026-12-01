@@ -3,20 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Models\CandidateProfile;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class CandidateProfileController extends Controller
 {
     /**
      * UC9: Manage Candidate Profile - Xem và chỉnh sửa hồ sơ ứng viên.
      */
-    public function edit()
+    public function edit(): View
     {
         $user = Auth::user();
 
-        // Lấy hoặc tạo hồ sơ ứng viên
         $profile = CandidateProfile::firstOrCreate(
             ['user_id' => $user->id],
             [
@@ -25,10 +28,10 @@ class CandidateProfileController extends Controller
             ]
         );
 
-        // Tính lại điểm hoàn thiện mới nhất
-        $score = $profile->recalculateCompletionScore();
+        $profile->setRelation('user', $user);
+        $cvsCount = $profile->cvs()->count();
+        $score = $profile->recalculateCompletionScore($cvsCount > 0);
 
-        // Danh sách gợi ý các mục còn thiếu
         $missingItems = [];
         if (empty($user->phone)) {
             $missingItems[] = 'Cập nhật số điện thoại liên hệ (+15%)';
@@ -36,23 +39,21 @@ class CandidateProfileController extends Controller
         if (empty($profile->avatar_url)) {
             $missingItems[] = 'Tải lên ảnh đại diện chuyên nghiệp (+15%)';
         }
-        if (empty(trim($profile->career_summary ?? ''))) {
+        if (empty(trim((string) ($profile->career_summary ?? '')))) {
             $missingItems[] = 'Viết tóm tắt mục tiêu & định hướng nghề nghiệp (+15%)';
         }
-        if (empty(trim($profile->skills ?? ''))) {
+        if (empty(trim((string) ($profile->skills ?? '')))) {
             $missingItems[] = 'Thêm danh sách kỹ năng chuyên môn (+15%)';
         }
-        if (empty(trim($profile->experience ?? ''))) {
+        if (empty(trim((string) ($profile->experience ?? '')))) {
             $missingItems[] = 'Mô tả kinh nghiệm hoặc dự án đã tham gia (+15%)';
         }
-        if (empty(trim($profile->education ?? ''))) {
+        if (empty(trim((string) ($profile->education ?? '')))) {
             $missingItems[] = 'Điền thông tin trình độ học vấn / trường đại học (+10%)';
         }
-        if (!$profile->cvs()->exists()) {
+        if ($cvsCount === 0) {
             $missingItems[] = 'Tải lên ít nhất 1 file CV (+15%)';
         }
-
-        $cvsCount = $profile->cvs()->count();
 
         return view('candidate.profile', compact('user', 'profile', 'score', 'missingItems', 'cvsCount'));
     }
@@ -60,19 +61,19 @@ class CandidateProfileController extends Controller
     /**
      * UC9: Cập nhật thông tin hồ sơ ứng viên.
      */
-    public function update(Request $request)
+    public function update(Request $request): RedirectResponse
     {
         $user = Auth::user();
 
-        $request->validate([
-            'name' => 'required|string|max:150',
-            'phone' => 'nullable|string|max:20',
-            'avatar' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', // max 2MB
-            'career_summary' => 'nullable|string|max:2500',
-            'skills' => 'nullable|string|max:1000',
-            'experience' => 'nullable|string|max:5000',
-            'education' => 'nullable|string|max:3000',
-            'is_searchable' => 'nullable|boolean',
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+            'career_summary' => ['nullable', 'string', 'max:2500'],
+            'skills' => ['nullable', 'string', 'max:1000'],
+            'experience' => ['nullable', 'string', 'max:5000'],
+            'education' => ['nullable', 'string', 'max:3000'],
+            'is_searchable' => ['nullable', 'boolean'],
         ], [
             'name.required' => 'Họ và tên không được để trống.',
             'name.max' => 'Họ và tên không được vượt quá 150 ký tự.',
@@ -80,43 +81,52 @@ class CandidateProfileController extends Controller
             'avatar.max' => 'Dung lượng ảnh đại diện tối đa là 2MB.',
         ]);
 
-        // Cập nhật thông tin User cơ bản
-        $user->name = $request->name;
-        $user->phone = $request->phone;
-        $user->save();
-
-        // Lấy hoặc tạo CandidateProfile
         $profile = CandidateProfile::firstOrCreate(
             ['user_id' => $user->id],
             ['completion_score' => 0]
         );
 
-        // Upload avatar nếu có
+        $oldAvatarPath = null;
+        $newAvatarUrl = $profile->avatar_url;
+
         if ($request->hasFile('avatar')) {
-            // Xóa avatar cũ nếu có và đang nằm trong storage
             if ($profile->avatar_url && str_starts_with($profile->avatar_url, 'storage/')) {
-                $oldPath = str_replace('storage/', '', $profile->avatar_url);
-                Storage::disk('public')->delete($oldPath);
+                $oldAvatarPath = ltrim((string) preg_replace('#^/?storage/#', '', $profile->avatar_url), '/');
             }
 
             $avatarFile = $request->file('avatar');
-            $filename = 'avatar_' . $user->id . '_' . time() . '.' . $avatarFile->getClientOriginalExtension();
+            $extension = strtolower($avatarFile->getClientOriginalExtension());
+            $filename = sprintf('avatar_%d_%s.%s', $user->id, Str::uuid(), $extension);
             $path = $avatarFile->storeAs('avatars', $filename, 'public');
-            $profile->avatar_url = 'storage/' . $path;
+            if ($path === false) {
+                return back()->with('error', 'Không thể lưu ảnh đại diện. Vui lòng thử lại.');
+            }
+            $newAvatarUrl = 'storage/'.$path;
         }
 
-        // Cập nhật các trường hồ sơ
-        $profile->career_summary = $request->career_summary;
-        $profile->skills = $request->skills;
-        $profile->experience = $request->experience;
-        $profile->education = $request->education;
-        $profile->is_searchable = $request->has('is_searchable');
+        $score = DB::transaction(function () use ($user, $profile, $validated, $request, $newAvatarUrl): int {
+            $user->name = $validated['name'];
+            $user->phone = $validated['phone'] ?? null;
+            $user->save();
 
-        $profile->save();
+            $profile->avatar_url = $newAvatarUrl;
+            $profile->career_summary = $validated['career_summary'] ?? null;
+            $profile->skills = $validated['skills'] ?? null;
+            $profile->experience = $validated['experience'] ?? null;
+            $profile->education = $validated['education'] ?? null;
+            $profile->is_searchable = $request->has('is_searchable');
+            $profile->setRelation('user', $user);
+            $profile->save();
 
-        // Tính lại điểm hoàn thiện %
-        $score = $profile->recalculateCompletionScore();
+            return $profile->recalculateCompletionScore();
+        });
 
-        return redirect()->route('candidate.profile')->with('success', "Cập nhật hồ sơ thành công! Mức độ hoàn thiện: {$score}%.");
+        if ($oldAvatarPath !== null) {
+            Storage::disk('public')->delete($oldAvatarPath);
+        }
+
+        return redirect()
+            ->route('candidate.profile')
+            ->with('success', "Cập nhật hồ sơ thành công! Mức độ hoàn thiện: {$score}%.");
     }
 }

@@ -111,7 +111,7 @@ class EmployerManagementTest extends TestCase
             'cv_url' => 'cvs/private.pdf',
             'status' => 'pending',
         ]);
-        $this->assertSame($candidate->id, $application->user->id);
+        $this->assertSame($candidate->id, $application->candidate->id);
         $this->assertSame($company->id, $application->job->company->id);
         Storage::disk('public')->put('cvs/candidate.pdf', 'candidate cv');
 

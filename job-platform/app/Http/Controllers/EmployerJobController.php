@@ -30,8 +30,10 @@ class EmployerJobController extends Controller
         $this->ensureEmployerRole();
         $company = $this->getEmployerCompany();
 
-        $statusFilter = $request->query('status');
-        $search = trim((string) $request->query('search', ''));
+        $rawStatus = $request->query('status');
+        $statusFilter = is_scalar($rawStatus) ? (string) $rawStatus : null;
+        $rawSearch = $request->query('search', '');
+        $search = is_scalar($rawSearch) ? trim((string) $rawSearch) : '';
 
         if (! $company) {
             $emptyPaginator = new LengthAwarePaginator([], 0, 10);
@@ -52,10 +54,11 @@ class EmployerJobController extends Controller
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%")
-                    ->orWhere('category', 'like', "%{$search}%");
+            $escapedSearch = addcslashes($search, '%_\\');
+            $query->where(function ($q) use ($escapedSearch) {
+                $q->where('title', 'like', "%{$escapedSearch}%")
+                    ->orWhere('location', 'like', "%{$escapedSearch}%")
+                    ->orWhere('category', 'like', "%{$escapedSearch}%");
             });
         }
 
@@ -124,7 +127,7 @@ class EmployerJobController extends Controller
 
         $status = $isDraftOrPreview ? 'draft' : 'pending';
 
-        $job = new Job();
+        $job = new Job;
         $job->company_id = $company->id;
         $this->fillJobAttributes($job, $validated, $status);
         $job->save();
@@ -230,7 +233,7 @@ class EmployerJobController extends Controller
                 ->with('error', 'Trạng thái hiện tại của tin tuyển dụng không thể gửi duyệt lại.');
         }
 
-        if ($job->deadline && $job->deadline < now()->toDateString()) {
+        if ($job->deadline && $job->deadline->lt(today())) {
             return redirect()
                 ->route('employer.jobs.edit', $job)
                 ->with('error', 'Hạn nộp hồ sơ đã qua. Vui lòng cập nhật hạn nộp mới trước khi gửi duyệt.');
@@ -336,9 +339,9 @@ class EmployerJobController extends Controller
             'currency' => ['required', 'string', 'in:VND,USD'],
             'location' => ['required', 'string', 'max:150'],
             'description' => $descriptionRule,
-            'requirements' => ['nullable', 'string'],
-            'benefits' => ['nullable', 'string'],
-            'skills' => ['nullable', 'string'],
+            'requirements' => ['nullable', 'string', 'max:15000'],
+            'benefits' => ['nullable', 'string', 'max:15000'],
+            'skills' => ['nullable', 'string', 'max:2000'],
         ], [
             'title.required' => 'Vui lòng nhập tiêu đề tin tuyển dụng.',
             'title.max' => 'Tiêu đề không được vượt quá 200 ký tự.',
@@ -388,4 +391,3 @@ class EmployerJobController extends Controller
         $job->status = $status;
     }
 }
-

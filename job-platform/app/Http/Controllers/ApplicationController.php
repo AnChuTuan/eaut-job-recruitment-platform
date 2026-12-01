@@ -7,47 +7,59 @@ use App\Models\CandidateProfile;
 use App\Models\Cv;
 use App\Models\Job;
 use App\Models\Notification;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class ApplicationController extends Controller
 {
     /**
      * UC2: Apply for Job - Nộp đơn ứng tuyển.
      */
-    public function store(Request $request, Job $job)
+    public function store(Request $request, Job $job): RedirectResponse
     {
         $user = Auth::user();
 
-        // Đảm bảo vai trò là candidate
-        if ($user->role !== 'candidate' && $user->role !== 'admin') {
+        if (! $user || ! $user->isCandidate()) {
             return back()->with('error', 'Chỉ tài khoản ứng viên mới có thể nộp đơn ứng tuyển.');
         }
 
-        // 1. Chống nộp trùng: Kiểm tra đã từng nộp cho job này chưa
-        $existingApplication = Application::where('job_id', $job->id)
-            ->where('candidate_id', $user->id)
-            ->first();
+        if ($job->status !== 'approved' || ($job->deadline && $job->deadline->lt(today()))) {
+            return back()->with('error', 'Tin tuyển dụng này hiện không còn nhận hồ sơ.');
+        }
 
-        if ($existingApplication) {
+        $alreadyApplied = Application::where('job_id', $job->id)
+            ->where('candidate_id', $user->id)
+            ->exists();
+
+        if ($alreadyApplied) {
             return back()->with('error', 'Bạn đã nộp đơn ứng tuyển cho vị trí này rồi! Vui lòng không nộp lại.');
         }
 
-        // Lấy hoặc tự tạo CandidateProfile nếu chưa có
-        $profile = $user->candidateProfile ?: CandidateProfile::create([
-            'user_id' => $user->id,
-            'completion_score' => 0,
-            'is_searchable' => false,
-        ]);
+        $profile = CandidateProfile::firstOrCreate(
+            ['user_id' => $user->id],
+            ['completion_score' => 0, 'is_searchable' => false]
+        );
 
-        // Validate dữ liệu gửi lên
-        $request->validate([
-            'cv_option' => 'required|in:saved,new',
-            'cv_id' => 'required_if:cv_option,saved|nullable|exists:cvs,id',
-            'new_cv' => 'required_if:cv_option,new|nullable|file|mimes:pdf,doc,docx|max:5120', // max 5MB
-            'cover_letter' => 'nullable|string|max:2000',
+        $validated = $request->validate([
+            'cv_option' => ['required', 'in:saved,new'],
+            'cv_id' => [
+                'required_if:cv_option,saved',
+                'nullable',
+                'integer',
+                Rule::exists('cvs', 'id')->where('candidate_profile_id', $profile->id),
+            ],
+            'new_cv' => ['required_if:cv_option,new', 'nullable', 'file', 'mimes:pdf,doc,docx', 'max:5120'],
+            'cover_letter' => ['nullable', 'string', 'max:2000'],
         ], [
             'cv_option.required' => 'Vui lòng chọn hình thức gửi CV.',
             'cv_id.required_if' => 'Vui lòng chọn một CV đã lưu trong hồ sơ.',
@@ -57,74 +69,93 @@ class ApplicationController extends Controller
             'new_cv.max' => 'Dung lượng file CV không được vượt quá 5MB.',
         ]);
 
+        $uploadedPath = null;
         $cvId = null;
         $cvUrl = null;
 
-        if ($request->cv_option === 'saved') {
-            $selectedCv = Cv::where('id', $request->cv_id)
+        if ($validated['cv_option'] === 'saved') {
+            $selectedCv = Cv::where('id', $validated['cv_id'])
                 ->where('candidate_profile_id', $profile->id)
                 ->firstOrFail();
 
             $cvId = $selectedCv->id;
             $cvUrl = $selectedCv->cv_url;
         } else {
-            // Tải lên CV mới
             $file = $request->file('new_cv');
-            $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
-            $extension = $file->getClientOriginalExtension();
-            $filename = 'cv_' . $user->id . '_' . time() . '.' . $extension;
+            $extension = strtolower($file->getClientOriginalExtension());
+            $filename = sprintf('cv_%d_%s.%s', $user->id, Str::uuid(), $extension);
 
-            // Lưu vào storage/app/public/cvs
-            $path = $file->storeAs('cvs', $filename, 'public');
-            $cvUrl = 'storage/' . $path;
-
-            // Kiểm tra số lượng CV hiện có của ứng viên (tối đa 5 CV)
-            $currentCvsCount = $profile->cvs()->count();
-            if ($currentCvsCount < 5) {
-                // Tự động lưu vào danh sách CV của ứng viên
-                $isDefault = $currentCvsCount === 0;
-                $newCvRecord = Cv::create([
-                    'candidate_profile_id' => $profile->id,
-                    'cv_title' => $originalName ?: 'CV Ứng tuyển ' . date('d/m/Y'),
-                    'cv_url' => $cvUrl,
-                    'file_size' => $file->getSize(),
-                    'is_default' => $isDefault,
-                ]);
-                $cvId = $newCvRecord->id;
-                $profile->recalculateCompletionScore();
+            // Lưu CV trên disk private ('local') để tránh truy cập trực tiếp qua URL công khai
+            $uploadedPath = $file->storeAs('cvs', $filename, 'local');
+            if ($uploadedPath === false) {
+                throw new RuntimeException('Không thể lưu file CV tải lên.');
             }
+            $cvUrl = $uploadedPath;
         }
 
-        // Lưu đơn ứng tuyển vào DB (Bọc transaction để đảm bảo toàn vẹn)
-        DB::transaction(function () use ($job, $user, $cvId, $cvUrl, $request) {
-            Application::create([
-                'job_id' => $job->id,
-                'candidate_id' => $user->id,
-                'cv_id' => $cvId,
-                'cv_url' => $cvUrl,
-                'cover_letter' => $request->cover_letter,
-                'status' => 'pending',
-            ]);
+        try {
+            DB::transaction(function () use ($job, $user, $profile, $validated, $request, &$cvId, $cvUrl, $uploadedPath): void {
+                $lockedProfile = CandidateProfile::query()->lockForUpdate()->findOrFail($profile->id);
 
-            // Gửi thông báo cho Nhà tuyển dụng sở hữu công việc này
-            $employerUser = $job->company->user ?? null;
-            if ($employerUser) {
+                if ($uploadedPath !== null && $lockedProfile->cvs()->count() < 5) {
+                    $file = $request->file('new_cv');
+                    $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+
+                    $newCv = Cv::create([
+                        'candidate_profile_id' => $lockedProfile->id,
+                        'cv_title' => Str::limit($originalName ?: ('CV Ứng tuyển '.now()->format('d/m/Y')), 150, ''),
+                        'cv_url' => $cvUrl,
+                        'file_size' => $file->getSize(),
+                        'is_default' => ! $lockedProfile->cvs()->exists(),
+                    ]);
+
+                    $cvId = $newCv->id;
+                    $lockedProfile->setRelation('user', $user);
+                    $lockedProfile->recalculateCompletionScore(true);
+                }
+
+                Application::create([
+                    'job_id' => $job->id,
+                    'candidate_id' => $user->id,
+                    'cv_id' => $cvId,
+                    'cv_url' => $cvUrl,
+                    'cover_letter' => $validated['cover_letter'] ?? null,
+                    'status' => 'pending',
+                ]);
+
+                $job->loadMissing('company.user');
+                $employerUser = $job->company?->user;
+
+                if ($employerUser) {
+                    Notification::create([
+                        'user_id' => $employerUser->id,
+                        'title' => 'Ứng viên mới ứng tuyển: '.$job->title,
+                        'message' => "Ứng viên {$user->name} vừa nộp đơn ứng tuyển vào vị trí '{$job->title}'.",
+                        'is_read' => false,
+                    ]);
+                }
+
+                $companyName = $job->company?->company_name ?? 'Nhà tuyển dụng';
                 Notification::create([
-                    'user_id' => $employerUser->id,
-                    'title' => 'Ứng viên mới ứng tuyển: ' . $job->title,
-                    'message' => "Ứng viên {$user->name} vừa nộp đơn ứng tuyển vào vị trí '{$job->title}'.",
+                    'user_id' => $user->id,
+                    'title' => 'Ứng tuyển thành công: '.$job->title,
+                    'message' => "Bạn đã nộp đơn ứng tuyển thành công vào vị trí '{$job->title}' tại {$companyName}. Hãy chú ý kiểm tra thông báo từ nhà tuyển dụng nhé!",
                     'is_read' => false,
                 ]);
+            });
+        } catch (UniqueConstraintViolationException) {
+            if ($uploadedPath !== null) {
+                Storage::disk('local')->delete($uploadedPath);
             }
 
-            // Gửi thông báo cho chính ứng viên xác nhận nộp thành công
-            Notification::create([
-                'user_id' => $user->id,
-                'title' => 'Ứng tuyển thành công: ' . $job->title,
-                'message' => "Bạn đã nộp đơn ứng tuyển thành công vào vị trí '{$job->title}' tại {$job->company->company_name}. Hãy chú ý kiểm tra thông báo từ nhà tuyển dụng nhé!",
-                'is_read' => false,
-            ]);
-        });
+            return back()->with('error', 'Bạn đã nộp đơn ứng tuyển cho vị trí này rồi! Vui lòng không nộp lại.');
+        } catch (Throwable $e) {
+            if ($uploadedPath !== null) {
+                Storage::disk('local')->delete($uploadedPath);
+            }
+
+            throw $e;
+        }
 
         return back()->with('success', 'Nộp đơn ứng tuyển thành công! Nhà tuyển dụng sẽ xem xét hồ sơ của bạn.');
     }
@@ -132,14 +163,36 @@ class ApplicationController extends Controller
     /**
      * Danh sách công việc ứng viên đã ứng tuyển.
      */
-    public function index()
+    public function index(): View
     {
         $user = Auth::user();
+        abort_unless($user && $user->isCandidate(), 403);
+
         $applications = Application::with(['job.company', 'cv'])
             ->where('candidate_id', $user->id)
             ->latest()
             ->paginate(10);
 
         return view('candidate.applications.index', compact('applications'));
+    }
+
+    /**
+     * Tải xuống CV đã đính kèm trong đơn ứng tuyển của chính ứng viên.
+     */
+    public function downloadCv(Application $application): StreamedResponse
+    {
+        $user = Auth::user();
+        abort_unless($user && (int) $application->candidate_id === (int) $user->id, 403);
+
+        $cleanPath = ltrim((string) preg_replace('#^/?storage/#', '', (string) $application->cv_url), '/');
+        abort_unless($cleanPath !== '', 404, 'Tệp CV không tồn tại trên hệ thống.');
+
+        $disk = Storage::disk('local')->exists($cleanPath) ? 'local' : 'public';
+        abort_unless(Storage::disk($disk)->exists($cleanPath), 404, 'Tệp CV không tồn tại trên hệ thống.');
+
+        $safeName = Str::slug($application->cv?->cv_title ?? 'cv-ung-tuyen') ?: 'cv-ung-tuyen';
+        $extension = pathinfo($cleanPath, PATHINFO_EXTENSION) ?: 'pdf';
+
+        return Storage::disk($disk)->download($cleanPath, "{$safeName}.{$extension}");
     }
 }

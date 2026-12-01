@@ -11,6 +11,10 @@ export default {
 
     theme: {
         extend: {
+            fontFamily: {
+                sans: ['Montserrat', ...defaultTheme.fontFamily.sans],
+                montserrat: ['Montserrat', 'sans-serif'],
+            },
             colors: {
                 primary: {
                     DEFAULT: '#2A81CB',
@@ -50,20 +54,19 @@ export default {
                 surface: {
                     DEFAULT: '#F7FAFC',
                     card: '#FFFFFF',
-                }
-            },
-            fontFamily: {
-                sans: ['Montserrat', ...defaultTheme.fontFamily.sans],
-                montserrat: ['Montserrat', 'sans-serif'],
-            },
-            colors: {
+                },
                 brand: {
                     primary: '#2A81CB',
                     navy: '#142B47',
                     section: '#EAF2FA',
                     accent: '#E1EEFA',
+                    accentAlt: '#E6F0FA',
                     canvas: '#F7FAFC',
                 },
+            },
+            borderRadius: {
+                squircle: '24px',
+                widget: '16px',
             },
         },
     },

@@ -13,7 +13,24 @@ class Company extends Model
 
     /**
      * Mass assignable attributes.
+     *
+     * @var list<string>
      */
+    protected $fillable = [
+        'user_id',
+        'company_name',
+        'logo_url',
+        'tax_code',
+        'address',
+        'email',
+        'phone',
+        'website',
+        'industry',
+        'company_size',
+        'description',
+        'verification_status',
+    ];
+
     /**
      * Get full URL for the company logo, handling storage prefixes and absolute URLs.
      */
@@ -27,11 +44,11 @@ class Company extends Model
         if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
             return $url;
         }
-        // Remove any leading 'storage/' and leading slash, then generate asset URL.
-        $clean = ltrim(str_replace('storage/', '', $url), '/');
-        return asset('storage/' . $clean);
-    }
+        // Remove only a leading 'storage/' prefix and leading slash, then generate asset URL.
+        $clean = ltrim((string) preg_replace('#^/?storage/#', '', $url), '/');
 
+        return asset('storage/'.$clean);
+    }
 
     /**
      * The user that owns the company.
@@ -55,8 +72,8 @@ class Company extends Model
     public function activeJobs(): HasMany
     {
         return $this->hasMany(Job::class, 'company_id')
-                    ->where('status', 'approved')
-                    ->whereDate('deadline', '>=', now()->toDateString());
+            ->where('status', 'approved')
+            ->whereDate('deadline', '>=', now()->toDateString());
     }
 
     /**
