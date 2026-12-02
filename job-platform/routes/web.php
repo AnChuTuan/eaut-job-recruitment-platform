@@ -19,6 +19,10 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
+    if (request()->user()?->isAdmin()) {
+        return redirect()->route('admin.dashboard');
+    }
+
     return view('dashboard');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -122,9 +126,6 @@ Route::middleware(['auth', AdminMiddleware::class])->prefix('admin')->name('admi
 
     // A2. Assist Account Recovery: Send Password Reset Link
     Route::post('/users/{user}/password-reset-link', [UserController::class, 'sendPasswordResetLink'])->name('users.password-reset-link');
-
-    // A3. Assist Account Recovery: Manual Verification
-    Route::post('/users/{user}/manual-verify', [UserController::class, 'manualVerify'])->name('users.manual-verify');
 
     // A4. Assist Account Recovery: Update Login Email
     Route::patch('/users/{user}/update-email', [UserController::class, 'updateLoginEmail'])->name('users.update-email');

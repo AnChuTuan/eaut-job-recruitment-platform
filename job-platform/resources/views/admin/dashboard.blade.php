@@ -1,27 +1,11 @@
-@extends('layouts.admin')
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="text-lg font-extrabold leading-tight text-[#142B47]">
+            Bảng điều khiển Quản trị viên
+        </h2>
+    </x-slot>
 
-@section('title', 'Admin Dashboard - Thống Kê & Xu Hướng')
-@section('page_title', 'Bảng điều khiển & Phân tích xu hướng')
-
-@section('content')
-<div class="space-y-6">
-    <!-- Header Page -->
-    <div class="glass-banner p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <span class="hyper-tag hyper-tag-primary mb-2">Hệ thống đo lường thời gian thực</span>
-            <h1 class="text-2xl font-extrabold text-[#142B47]">Bảng điều khiển Quản trị viên (Dashboard)</h1>
-            <p class="text-sm text-[#142B47]/70 mt-1">Hệ thống đo lường các chỉ số cốt lõi và biểu đồ xu hướng theo thời gian thực.</p>
-        </div>
-        <div class="shrink-0">
-            <a href="{{ route('admin.users.index') }}" class="btn-hyper-primary text-xs">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                </svg>
-                <span>Quản lý người dùng</span>
-            </a>
-        </div>
-    </div>
-
+<div class="hyperos-container py-6 space-y-6">
     <!-- NHÁNH 1: XEM CHỈ SỐ TỔNG QUAN -->
     <div>
         <div class="flex items-center space-x-2.5 mb-4">
@@ -344,4 +328,4 @@
         }
     });
 </script>
-@endsection
+</x-app-layout>

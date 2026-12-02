@@ -98,6 +98,42 @@ class UserManagementTest extends TestCase
         $response->assertDontSee($this->employer->name);
     }
 
+    public function test_admin_can_sort_users_safely(): void
+    {
+        $responseAsc = $this->actingAs($this->admin)->get(route('admin.users.index', [
+            'sort' => 'id_asc',
+        ]));
+        $responseAsc->assertOk();
+        $responseAsc->assertSeeInOrder([
+            '#' . $this->admin->id,
+            '#' . $this->candidate->id,
+            '#' . $this->employer->id,
+        ]);
+
+        $responseInvalid = $this->actingAs($this->admin)->get(route('admin.users.index', [
+            'sort' => ['invalid'],
+        ]));
+        $responseInvalid->assertOk();
+        $responseInvalid->assertSeeInOrder([
+            '#' . $this->employer->id,
+            '#' . $this->candidate->id,
+            '#' . $this->admin->id,
+        ]);
+    }
+
+    public function test_admin_realtime_ajax_filter_returns_table_partial(): void
+    {
+        $response = $this->actingAs($this->admin)->get(
+            route('admin.users.index', ['search' => 'Candidate']),
+            ['X-Requested-With' => 'XMLHttpRequest']
+        );
+
+        $response->assertOk();
+        $response->assertSee($this->candidate->name);
+        $response->assertDontSee($this->employer->name);
+        $response->assertDontSee('<html');
+    }
+
     public function test_admin_can_view_account_details(): void
     {
         $response = $this->actingAs($this->admin)->get(route('admin.users.show', $this->candidate));
@@ -207,16 +243,12 @@ class UserManagementTest extends TestCase
     }
 
     // ------------------------------------------------------------------------
-    // ALTERNATIVE FLOWS A2, A3, A4: ASSIST ACCOUNT RECOVERY
+    // ALTERNATIVE FLOWS A2, A4: ASSIST ACCOUNT RECOVERY
     // ------------------------------------------------------------------------
 
-    public function test_admin_can_send_password_reset_link_with_ticket_id(): void
+    public function test_admin_can_send_password_reset_link(): void
     {
-        $ticketId = 'TK-10294';
-
-        $response = $this->actingAs($this->admin)->post(route('admin.users.password-reset-link', $this->candidate), [
-            'ticket_id' => $ticketId,
-        ]);
+        $response = $this->actingAs($this->admin)->post(route('admin.users.password-reset-link', $this->candidate));
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
@@ -227,34 +259,11 @@ class UserManagementTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_manual_verify_identity_with_ticket_id(): void
+    public function test_admin_can_update_login_email(): void
     {
-        $ticketId = 'TK-99881';
-        $this->candidate->update(['email_verified_at' => null]);
-
-        $response = $this->actingAs($this->admin)->post(route('admin.users.manual-verify', $this->candidate), [
-            'ticket_id' => $ticketId,
-            'verification_notes' => 'Đã đối chiếu căn cước công dân và thẻ sinh viên trùng khớp.',
-        ]);
-
-        $response->assertRedirect();
-        $response->assertSessionHas('success');
-
-        $this->assertNotNull($this->candidate->fresh()->email_verified_at);
-
-        $this->assertDatabaseHas('audit_logs', [
-            'target_id' => $this->candidate->id,
-            'action' => 'manual_verify',
-        ]);
-    }
-
-    public function test_admin_can_update_login_email_with_ticket_id(): void
-    {
-        $ticketId = 'TK-55443';
         $newEmail = 'new_candidate_email@eaut.edu.vn';
 
         $response = $this->actingAs($this->admin)->patch(route('admin.users.update-email', $this->candidate), [
-            'ticket_id' => $ticketId,
             'new_email' => $newEmail,
             'reason' => 'Người dùng mất SIM và email cũ, có đơn xác nhận của nhà trường.',
         ]);
@@ -274,13 +283,14 @@ class UserManagementTest extends TestCase
     // EXCEPTION HANDLING A5
     // ------------------------------------------------------------------------
 
-    public function test_recovery_fails_with_invalid_ticket_id_format(): void
+    public function test_update_login_email_fails_with_duplicate_email(): void
     {
-        $response = $this->actingAs($this->admin)->post(route('admin.users.password-reset-link', $this->candidate), [
-            'ticket_id' => 'INVALID_TICKET_NO_TK',
+        $response = $this->actingAs($this->admin)->patch(route('admin.users.update-email', $this->candidate), [
+            'new_email' => $this->employer->email,
+            'reason' => 'Kiểm tra email đã tồn tại trong hệ thống.',
         ]);
 
-        $response->assertSessionHasErrors('ticket_id');
+        $response->assertSessionHasErrors('new_email');
     }
 
     public function test_admin_cannot_moderate_equal_or_higher_privilege_admin(): void

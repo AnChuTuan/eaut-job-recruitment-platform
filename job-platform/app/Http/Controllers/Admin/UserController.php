@@ -37,21 +37,56 @@ class UserController extends Controller
         }
 
         // Lọc theo Role
-        $role = $request->input('role');
-        if (is_scalar($role) && in_array((string) $role, ['candidate', 'employer', 'admin'], true)) {
-            $query->where('role', (string) $role);
+        $rawRole = $request->input('role');
+        $currentRole = is_scalar($rawRole) && in_array((string) $rawRole, ['candidate', 'employer', 'admin'], true)
+            ? (string) $rawRole
+            : '';
+        if ($currentRole !== '') {
+            $query->where('role', $currentRole);
         }
 
         // Lọc theo Status
-        $status = $request->input('status');
-        if (is_scalar($status) && in_array((string) $status, ['active', 'suspended', 'banned'], true)) {
-            $query->where('account_status', (string) $status);
+        $rawStatus = $request->input('status');
+        $currentStatus = is_scalar($rawStatus) && in_array((string) $rawStatus, ['active', 'suspended', 'banned'], true)
+            ? (string) $rawStatus
+            : '';
+        if ($currentStatus !== '') {
+            $query->where('account_status', $currentStatus);
         }
 
-        $users = $query->with(['candidateProfile', 'company'])
-            ->latest('id')
-            ->paginate(10)
+        // Sắp xếp danh sách (mặc định: mới nhất theo ID giảm dần)
+        $sortMap = [
+            'id_desc' => ['id', 'desc'],
+            'id_asc' => ['id', 'asc'],
+            'name_asc' => ['name', 'asc'],
+            'name_desc' => ['name', 'desc'],
+        ];
+        $rawSort = $request->input('sort');
+        $currentSort = is_scalar($rawSort) && array_key_exists((string) $rawSort, $sortMap)
+            ? (string) $rawSort
+            : 'id_desc';
+        [$sortColumn, $sortDirection] = $sortMap[$currentSort];
+
+        $query->orderBy($sortColumn, $sortDirection);
+        if ($sortColumn !== 'id') {
+            $query->orderBy('id', 'asc');
+        }
+
+        $users = $query->paginate(10)
             ->withQueryString();
+
+        $currentSearch = $search;
+        $sort = $currentSort;
+
+        if ($request->ajax()) {
+            return view('admin.users._table', compact(
+                'users',
+                'currentSearch',
+                'currentRole',
+                'currentStatus',
+                'currentSort'
+            ));
+        }
 
         $statRow = User::selectRaw(
             'COUNT(*) as total, '
@@ -71,7 +106,15 @@ class UserController extends Controller
             'banned' => (int) ($statRow->banned ?? 0),
         ];
 
-        return view('admin.users.index', compact('users', 'stats'));
+        return view('admin.users.index', compact(
+            'users',
+            'stats',
+            'sort',
+            'currentSearch',
+            'currentRole',
+            'currentStatus',
+            'currentSort'
+        ));
     }
 
     /**
@@ -231,26 +274,27 @@ class UserController extends Controller
     }
 
     /**
+     * Sinh mã Support Ticket nội bộ duy nhất cho các thao tác khôi phục tài khoản.
+     */
+    private function generateSupportTicketId(): string
+    {
+        return 'TK-'.now()->format('ymd').'-'.strtoupper(Str::random(6));
+    }
+
+    /**
      * Alternative Flow A2: Send Password Reset Link (Hỗ trợ khôi phục mật khẩu).
-     * Bắt buộc có mã Support Ticket ID hợp lệ và token đơn kỳ an toàn.
+     * Hệ thống tự sinh mã Support Ticket nội bộ và token đơn kỳ an toàn.
      */
     public function sendPasswordResetLink(Request $request, User $user): RedirectResponse
     {
-        // Exception Handling: Kiểm tra Support Ticket ID (VD: TK-10294, TK-ABCD)
-        $validated = $request->validate([
-            'ticket_id' => ['required', 'string', 'regex:/^TK-[A-Z0-9]{4,12}$/i'],
-        ], [
-            'ticket_id.required' => 'Bắt buộc nhập mã Support Ticket ID để thực hiện hỗ trợ khôi phục tài khoản.',
-            'ticket_id.regex' => 'Mã Support Ticket không hợp lệ! Định dạng yêu cầu: TK-XXXXX (Ví dụ: TK-10294, TK-99881).',
-        ]);
-
-        $ticketId = strtoupper($validated['ticket_id']);
         $currentAdmin = $request->user();
         abort_unless($currentAdmin && $currentAdmin->isAdmin(), 403);
 
         if ($user->isAdmin()) {
             return back()->with('error', 'Không được phép thực hiện khôi phục tài khoản của Quản trị viên.');
         }
+
+        $ticketId = $this->generateSupportTicketId();
 
         // Tạo token đặt lại mật khẩu an toàn (Single-use token)
         $token = Password::broker()->createToken($user);
@@ -265,95 +309,40 @@ class UserController extends Controller
             'reason' => "[Support Ticket: {$ticketId}] Tạo token bảo mật đơn kỳ và gửi link đặt lại mật khẩu tới email đăng ký: {$user->email}.",
         ]);
 
-        return back()->with('success', "Đã tạo token bảo mật và gửi link đặt lại mật khẩu tới {$user->email} (Ticket: {$ticketId}).");
-    }
-
-    /**
-     * Alternative Flow A3: Manual Verification (Xác minh danh tính thủ công).
-     * Bắt buộc có mã Support Ticket ID hợp lệ.
-     */
-    public function manualVerify(Request $request, User $user): RedirectResponse
-    {
-        $validated = $request->validate([
-            'ticket_id' => ['required', 'string', 'regex:/^TK-[A-Z0-9]{4,12}$/i'],
-            'verification_notes' => 'required|string|min:5|max:1000',
-        ], [
-            'ticket_id.required' => 'Bắt buộc nhập mã Support Ticket ID.',
-            'ticket_id.regex' => 'Mã Support Ticket không hợp lệ! Định dạng yêu cầu: TK-XXXXX (Ví dụ: TK-10294).',
-            'verification_notes.required' => 'Vui lòng cung cấp ghi chú xác minh tài liệu danh tính.',
-        ]);
-
-        $ticketId = strtoupper($validated['ticket_id']);
-        $notes = $validated['verification_notes'];
-        $currentAdmin = $request->user();
-        abort_unless($currentAdmin && $currentAdmin->isAdmin(), 403);
-
-        if ($user->isAdmin()) {
-            return back()->with('error', 'Không được phép thực hiện thao tác trên tài khoản Quản trị viên.');
-        }
-
-        DB::transaction(function () use ($user, $currentAdmin, $ticketId, $notes): void {
-            // Cập nhật trạng thái xác thực
-            $user->email_verified_at = now();
-            $user->save();
-
-            if ($user->isEmployer() && $user->company) {
-                $user->company->update(['verification_status' => 'verified']);
-                $user->company->verifications()
-                    ->where('status', 'pending')
-                    ->update([
-                        'status' => 'verified',
-                        'reviewed_by' => $currentAdmin->id,
-                        'reviewed_at' => now(),
-                        'rejection_reason' => null,
-                    ]);
-            }
-
-            // Ghi Audit Log
-            AuditLog::create([
-                'admin_id' => $currentAdmin->id,
-                'target_type' => 'User',
-                'target_id' => $user->id,
-                'action' => 'manual_verify',
-                'reason' => "[Support Ticket: {$ticketId}] Xác minh danh tính thủ công thành công. Ghi chú: {$notes}",
-            ]);
-
-            Notification::create([
-                'user_id' => $user->id,
-                'title' => 'Tài khoản đã được xác minh danh tính',
-                'message' => 'Hồ sơ và thông tin danh tính của bạn đã được Quản trị viên xét duyệt xác minh thủ công.',
-            ]);
-        });
-
-        return back()->with('success', "Đã xác minh danh tính thủ công cho tài khoản {$user->name} (Ticket: {$ticketId}).");
+        return back()->with('success', "Đã tạo token bảo mật và gửi link đặt lại mật khẩu tới {$user->email} (Mã hỗ trợ: {$ticketId}).");
     }
 
     /**
      * Alternative Flow A4: Update Login Email (Cập nhật email đăng nhập theo hỗ trợ người dùng).
-     * Bắt buộc có mã Support Ticket ID, kiểm tra trùng email và ghi Audit Log.
+     * Hệ thống tự sinh mã Support Ticket nội bộ, kiểm tra trùng email và ghi Audit Log.
      */
     public function updateLoginEmail(Request $request, User $user): RedirectResponse
     {
+        if (is_scalar($request->input('new_email'))) {
+            $request->merge([
+                'new_email' => strtolower(trim((string) $request->input('new_email'))),
+            ]);
+        }
+
         $validated = $request->validate([
-            'ticket_id' => ['required', 'string', 'regex:/^TK-[A-Z0-9]{4,12}$/i'],
             'new_email' => 'required|email|max:150|unique:users,email',
             'reason' => 'required|string|min:5|max:1000',
         ], [
-            'ticket_id.required' => 'Bắt buộc nhập mã Support Ticket ID.',
-            'ticket_id.regex' => 'Mã Support Ticket không hợp lệ! Định dạng yêu cầu: TK-XXXXX (Ví dụ: TK-10294).',
             'new_email.required' => 'Vui lòng nhập địa chỉ email mới.',
+            'new_email.email' => 'Địa chỉ email mới không đúng định dạng.',
             'new_email.max' => 'Địa chỉ email mới không được vượt quá 150 ký tự.',
             'new_email.unique' => 'Địa chỉ email này đã được sử dụng bởi một tài khoản khác trong hệ thống.',
             'reason.required' => 'Vui lòng cung cấp lý do cập nhật email đăng nhập.',
+            'reason.min' => 'Lý do cập nhật email phải có ít nhất 5 ký tự.',
         ]);
 
         if ($user->isAdmin()) {
             return back()->with('error', 'Không được phép thay đổi email của Quản trị viên khác.');
         }
 
-        $ticketId = strtoupper($validated['ticket_id']);
+        $ticketId = $this->generateSupportTicketId();
         $oldEmail = $user->email;
-        $newEmail = strtolower($validated['new_email']);
+        $newEmail = $validated['new_email'];
 
         if ($newEmail === strtolower($oldEmail)) {
             return back()->with('error', 'Email mới phải khác với email hiện tại của người dùng.');
@@ -380,6 +369,6 @@ class UserController extends Controller
             ]);
         });
 
-        return back()->with('success', "Đã cập nhật email đăng nhập từ [{$oldEmail}] sang [{$newEmail}] thành công (Ticket: {$ticketId}).");
+        return back()->with('success', "Đã cập nhật email đăng nhập từ [{$oldEmail}] sang [{$newEmail}] thành công (Mã hỗ trợ: {$ticketId}).");
     }
 }

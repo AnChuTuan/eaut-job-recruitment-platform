@@ -1,208 +1,132 @@
-@extends('layouts.admin')
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="text-lg font-extrabold leading-tight text-[#142B47]">
+            Quản lý tài khoản người dùng
+        </h2>
+    </x-slot>
 
-@section('title', 'Quản Lý Tài Khoản Người Dùng')
-@section('page_title', 'Quản lý tài khoản (Manage User Accounts)')
+<div class="hyperos-container py-6 space-y-6">
+    <!-- Filter Tabs & Search Toolbar -->
+    @php
+        $currentRole = $currentRole ?? (is_scalar(request('role')) ? (string) request('role') : '');
+        $currentStatus = $currentStatus ?? (is_scalar(request('status')) ? (string) request('status') : '');
+        $currentSearch = $currentSearch ?? (is_scalar(request('search')) ? trim((string) request('search')) : '');
+        $currentSort = $currentSort ?? ($sort ?? 'id_desc');
+        $sortQuery = $currentSort !== 'id_desc' ? ['sort' => $currentSort] : [];
 
-@section('content')
-<div class="space-y-6">
-    <!-- Header Title -->
-    <div class="glass-banner p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <span class="hyper-tag hyper-tag-primary mb-2">Quản trị hệ thống</span>
-            <h1 class="text-2xl font-extrabold text-[#142B47]">Quản lý tài khoản người dùng</h1>
-            <p class="text-sm text-[#142B47]/70 mt-1">Tìm kiếm, lọc, kiểm duyệt trạng thái (Moderate) và hỗ trợ khôi phục tài khoản (Account Recovery).</p>
-        </div>
-    </div>
+        $quickTabs = [
+            [
+                'label' => 'Tất cả',
+                'count' => $stats['total'],
+                'role' => '',
+                'status' => '',
+                'url' => route('admin.users.index', $sortQuery),
+                'active' => $currentRole === '' && $currentStatus === '',
+            ],
+            [
+                'label' => 'Ứng viên',
+                'count' => $stats['candidate'],
+                'role' => 'candidate',
+                'status' => '',
+                'url' => route('admin.users.index', array_merge(['role' => 'candidate'], $sortQuery)),
+                'active' => $currentRole === 'candidate' && $currentStatus === '',
+            ],
+            [
+                'label' => 'Nhà tuyển dụng',
+                'count' => $stats['employer'],
+                'role' => 'employer',
+                'status' => '',
+                'url' => route('admin.users.index', array_merge(['role' => 'employer'], $sortQuery)),
+                'active' => $currentRole === 'employer' && $currentStatus === '',
+            ],
+            [
+                'label' => 'Admin',
+                'count' => $stats['admin'],
+                'role' => 'admin',
+                'status' => '',
+                'url' => route('admin.users.index', array_merge(['role' => 'admin'], $sortQuery)),
+                'active' => $currentRole === 'admin' && $currentStatus === '',
+            ],
+            [
+                'label' => 'Tạm khóa',
+                'count' => $stats['suspended'],
+                'role' => '',
+                'status' => 'suspended',
+                'url' => route('admin.users.index', array_merge(['status' => 'suspended'], $sortQuery)),
+                'active' => $currentStatus === 'suspended',
+            ],
+            [
+                'label' => 'Cấm vĩnh viễn',
+                'count' => $stats['banned'],
+                'role' => '',
+                'status' => 'banned',
+                'url' => route('admin.users.index', array_merge(['status' => 'banned'], $sortQuery)),
+                'active' => $currentStatus === 'banned',
+            ],
+        ];
+    @endphp
 
-    <!-- Quick Filter Tabs -->
-    <div class="flex flex-wrap gap-2 pt-1">
-        <a href="{{ route('admin.users.index') }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ !request('role') && !request('status') ? 'bg-[#2A81CB] text-white shadow-sm' : 'bg-white/75 border border-white text-[#142B47] hover:bg-[#E6F0FA]' }}">
-            Tất cả ({{ $stats['total'] }})
-        </a>
-        <a href="{{ route('admin.users.index', ['role' => 'candidate']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ request('role') === 'candidate' ? 'bg-[#2A81CB] text-white shadow-sm' : 'bg-white/75 border border-white text-[#142B47] hover:bg-[#E6F0FA]' }}">
-            Ứng viên ({{ $stats['candidate'] }})
-        </a>
-        <a href="{{ route('admin.users.index', ['role' => 'employer']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ request('role') === 'employer' ? 'bg-[#142B47] text-white shadow-sm' : 'bg-white/75 border border-white text-[#142B47] hover:bg-[#E6F0FA]' }}">
-            Nhà tuyển dụng ({{ $stats['employer'] }})
-        </a>
-        <a href="{{ route('admin.users.index', ['role' => 'admin']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ request('role') === 'admin' ? 'bg-rose-600 text-white shadow-sm' : 'bg-white/75 border border-white text-[#142B47] hover:bg-[#E6F0FA]' }}">
-            Admin ({{ $stats['admin'] }})
-        </a>
-        <a href="{{ route('admin.users.index', ['status' => 'suspended']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ request('status') === 'suspended' ? 'bg-amber-500 text-white shadow-sm' : 'bg-white/75 border border-white text-[#142B47] hover:bg-[#E6F0FA]' }}">
-            Đang tạm khóa ({{ $stats['suspended'] }})
-        </a>
-        <a href="{{ route('admin.users.index', ['status' => 'banned']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ request('status') === 'banned' ? 'bg-rose-700 text-white shadow-sm' : 'bg-white/75 border border-white text-[#142B47] hover:bg-[#E6F0FA]' }}">
-            Cấm vĩnh viễn ({{ $stats['banned'] }})
-        </a>
-    </div>
-
-    <!-- Filter & Search Toolbar -->
-    <div class="glass-card p-5">
-        <form method="GET" action="{{ route('admin.users.index') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div class="md:col-span-2">
-                <label for="search" class="block text-xs font-extrabold uppercase tracking-wider text-[#142B47] mb-1.5">Tìm kiếm từ khóa</label>
-                <div class="relative">
-                    <input type="text" name="search" id="search" value="{{ is_scalar(request('search')) ? request('search') : '' }}"
-                           placeholder="Nhập tên, email hoặc số điện thoại..."
-                           class="hyper-input !pl-9">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#2A81CB]">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                        </svg>
-                    </div>
-                </div>
-            </div>
-
-            <div>
-                <label for="role" class="block text-xs font-extrabold uppercase tracking-wider text-[#142B47] mb-1.5">Vai trò (Role)</label>
-                <select name="role" id="role" class="hyper-select">
-                    <option value="">-- Tất cả vai trò --</option>
-                    <option value="candidate" {{ request('role') === 'candidate' ? 'selected' : '' }}>Ứng viên (Candidate)</option>
-                    <option value="employer" {{ request('role') === 'employer' ? 'selected' : '' }}>Nhà tuyển dụng (Employer)</option>
-                    <option value="admin" {{ request('role') === 'admin' ? 'selected' : '' }}>Quản trị viên (Admin)</option>
-                </select>
-            </div>
-
-            <div>
-                <label for="status" class="block text-xs font-extrabold uppercase tracking-wider text-[#142B47] mb-1.5">Trạng thái (Status)</label>
-                <select name="status" id="status" class="hyper-select">
-                    <option value="">-- Tất cả trạng thái --</option>
-                    <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Hoạt động (Active)</option>
-                    <option value="suspended" {{ request('status') === 'suspended' ? 'selected' : '' }}>Tạm khóa (Suspended)</option>
-                    <option value="banned" {{ request('status') === 'banned' ? 'selected' : '' }}>Cấm vĩnh viễn (Banned)</option>
-                </select>
-            </div>
-
-            <div class="md:col-span-4 flex items-center justify-end space-x-3 pt-2 border-t border-white/70">
-                <a href="{{ route('admin.users.index') }}" class="btn-hyper-ghost text-xs !min-h-[40px] !py-2">
-                    Xóa bộ lọc
+    <div class="glass-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center gap-2" id="userQuickTabs">
+            @foreach ($quickTabs as $tab)
+                <a href="{{ $tab['url'] }}"
+                   data-quick-tab
+                   data-tab-role="{{ $tab['role'] }}"
+                   data-tab-status="{{ $tab['status'] }}"
+                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-bold transition {{ $tab['active'] ? 'bg-[#2A81CB] text-white shadow-sm' : 'bg-[#EAF2FA]/85 text-[#142B47] hover:bg-[#E6F0FA]' }}">
+                    <span>{{ $tab['label'] }}</span>
+                    <span data-tab-count class="px-1.5 py-0.5 rounded-full text-[11px] {{ $tab['active'] ? 'bg-white/20 text-white' : 'bg-white text-[#2A81CB]' }}">
+                        {{ $tab['count'] }}
+                    </span>
                 </a>
-                <button type="submit" class="btn-hyper-primary text-xs !min-h-[40px] !py-2">
-                    Lọc dữ liệu
-                </button>
+            @endforeach
+        </div>
+
+        <form id="userFilterForm" method="GET" action="{{ route('admin.users.index') }}" class="flex flex-col lg:flex-row gap-3">
+            <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-[#2A81CB]">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                    </svg>
+                </span>
+                <input type="text" name="search" id="search" value="{{ $currentSearch }}"
+                       autocomplete="off"
+                       placeholder="Tìm theo họ tên, email hoặc số điện thoại..."
+                       class="hyper-input !pl-9 !pr-9">
+                <span id="searchSpinner" class="hidden absolute inset-y-0 right-3 flex items-center text-[#2A81CB]">
+                    <svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                    </svg>
+                </span>
             </div>
+
+            <select name="role" id="role" aria-label="Vai trò" class="hyper-select lg:w-44">
+                <option value="">Tất cả vai trò</option>
+                <option value="candidate" @selected($currentRole === 'candidate')>Ứng viên</option>
+                <option value="employer" @selected($currentRole === 'employer')>Nhà tuyển dụng</option>
+                <option value="admin" @selected($currentRole === 'admin')>Quản trị viên</option>
+            </select>
+
+            <select name="status" id="status" aria-label="Trạng thái" class="hyper-select lg:w-44">
+                <option value="">Tất cả trạng thái</option>
+                <option value="active" @selected($currentStatus === 'active')>Hoạt động</option>
+                <option value="suspended" @selected($currentStatus === 'suspended')>Tạm khóa</option>
+                <option value="banned" @selected($currentStatus === 'banned')>Cấm vĩnh viễn</option>
+            </select>
+
+            <select name="sort" id="sort" aria-label="Sắp xếp" class="hyper-select lg:w-44">
+                <option value="id_desc" @selected($currentSort === 'id_desc')>Mới nhất (ID ↓)</option>
+                <option value="id_asc" @selected($currentSort === 'id_asc')>Cũ nhất (ID ↑)</option>
+                <option value="name_asc" @selected($currentSort === 'name_asc')>Tên A → Z</option>
+                <option value="name_desc" @selected($currentSort === 'name_desc')>Tên Z → A</option>
+            </select>
         </form>
     </div>
 
     <!-- Users Table -->
-    <div class="hyperos-table-wrap">
-        @if($users->isEmpty())
-            <div class="p-12 text-center">
-                <svg class="mx-auto h-12 w-12 text-[#2A81CB]/50" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path>
-                </svg>
-                <h3 class="mt-2 text-sm font-extrabold text-[#142B47]">Không tìm thấy tài khoản người dùng phù hợp</h3>
-                <p class="mt-1 text-xs text-[#142B47]/65">Vui lòng kiểm tra lại từ khóa hoặc các điều kiện lọc đang chọn.</p>
-                <div class="mt-4">
-                    <a href="{{ route('admin.users.index') }}" class="btn-hyper-secondary text-xs">
-                        Đặt lại tìm kiếm
-                    </a>
-                </div>
-            </div>
-        @else
-            <div class="overflow-x-auto">
-                <table class="hyperos-table min-w-full divide-y divide-white/60 text-left text-sm">
-                    <thead class="text-xs font-extrabold uppercase tracking-wider">
-                        <tr>
-                            <th class="py-3.5 px-4">Tài khoản & ID</th>
-                            <th class="py-3.5 px-4">Thông tin liên hệ</th>
-                            <th class="py-3.5 px-4">Vai trò (Role)</th>
-                            <th class="py-3.5 px-4">Trạng thái (Status)</th>
-                            <th class="py-3.5 px-4">Ngày đăng ký</th>
-                            <th class="py-3.5 px-4 text-right">Thao tác nghiệp vụ</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/50">
-                        @foreach($users as $user)
-                            <tr>
-                                <td class="py-4 px-4">
-                                    <div class="flex items-center space-x-3">
-                                        <div class="w-10 h-10 rounded-full bg-[#EAF2FA] text-[#2A81CB] font-extrabold flex items-center justify-center flex-shrink-0 border border-white">
-                                            {{ mb_strtoupper(mb_substr($user->name, 0, 1, 'UTF-8'), 'UTF-8') }}
-                                        </div>
-                                        <div>
-                                            <a href="{{ route('admin.users.show', $user) }}" class="font-bold text-[#142B47] hover:text-[#2A81CB] transition">
-                                                {{ $user->name }}
-                                            </a>
-                                            <p class="text-xs text-[#142B47]/55">User ID: #{{ $user->id }}</p>
-                                        </div>
-                                    </div>
-                                </td>
-
-                                <td class="py-4 px-4 text-xs">
-                                    <p class="font-bold text-[#142B47]">{{ $user->email }}</p>
-                                    <p class="text-[#142B47]/65 mt-0.5">{{ $user->phone ?? 'Chưa cập nhật SĐT' }}</p>
-                                </td>
-
-                                <td class="py-4 px-4">
-                                    @if($user->role === 'admin')
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-                                            Quản trị viên
-                                        </span>
-                                    @elseif($user->role === 'employer')
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-purple-100 text-purple-800">
-                                            Nhà tuyển dụng
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#E1EEFA] text-[#2A81CB]">
-                                            Ứng viên
-                                        </span>
-                                    @endif
-                                </td>
-
-                                <td class="py-4 px-4">
-                                    @if($user->account_status === 'active')
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                                            ● Hoạt động
-                                        </span>
-                                    @elseif($user->account_status === 'suspended')
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                                            ▲ Tạm khóa
-                                        </span>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-                                            ✕ Cấm vĩnh viễn
-                                        </span>
-                                    @endif
-                                </td>
-
-                                <td class="py-4 px-4 text-xs text-[#142B47]/70">
-                                    {{ $user->created_at->format('d/m/Y') }}
-                                    <span class="block text-[#142B47]/50 text-[11px]">{{ $user->created_at->diffForHumans() }}</span>
-                                </td>
-
-                                <td class="py-4 px-4 text-right space-x-1.5 whitespace-nowrap">
-                                    <a href="{{ route('admin.users.show', $user) }}" class="inline-flex items-center px-3.5 py-1.5 bg-[#EAF2FA] hover:bg-[#E1EEFA] text-[#142B47] text-xs font-bold rounded-full transition" title="Xem hồ sơ & khôi phục">
-                                        Chi tiết
-                                    </a>
-
-                                    @if(!$user->isAdmin())
-                                        <button type="button"
-                                                data-user-id="{{ $user->id }}"
-                                                data-user-name="{{ $user->name }}"
-                                                data-user-status="{{ $user->account_status }}"
-                                                onclick="openModerateModal(this)"
-                                                class="inline-flex items-center px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-full transition" title="Kiểm duyệt trạng thái">
-                                            Kiểm duyệt
-                                        </button>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-
-            <div class="px-6 py-4 border-t border-white/60">
-                {{ $users->links() }}
-            </div>
-        @endif
+    <div id="usersTableContainer" class="hyperos-table-wrap transition-opacity duration-150">
+        @include('admin.users._table')
     </div>
 </div>
 
@@ -314,5 +238,162 @@
             durationDiv.classList.add('hidden');
         }
     }
+
+    (function initRealtimeUserFilter() {
+        const form = document.getElementById('userFilterForm');
+        const searchInput = document.getElementById('search');
+        const roleSelect = document.getElementById('role');
+        const statusSelect = document.getElementById('status');
+        const sortSelect = document.getElementById('sort');
+        const tableContainer = document.getElementById('usersTableContainer');
+        const spinner = document.getElementById('searchSpinner');
+        const quickTabs = document.querySelectorAll('[data-quick-tab]');
+
+        if (!form || !tableContainer) {
+            return;
+        }
+
+        const baseUrl = form.getAttribute('action');
+        let debounceTimer = null;
+        let activeController = null;
+
+        function buildFilterUrl() {
+            const params = new URLSearchParams();
+            const searchVal = searchInput.value.trim();
+            const roleVal = roleSelect.value;
+            const statusVal = statusSelect.value;
+            const sortVal = sortSelect.value;
+
+            if (searchVal !== '') params.set('search', searchVal);
+            if (roleVal !== '') params.set('role', roleVal);
+            if (statusVal !== '') params.set('status', statusVal);
+            if (sortVal && sortVal !== 'id_desc') params.set('sort', sortVal);
+
+            const qs = params.toString();
+            return qs ? `${baseUrl}?${qs}` : baseUrl;
+        }
+
+        function syncQuickTabsState() {
+            const roleVal = roleSelect.value;
+            const statusVal = statusSelect.value;
+
+            quickTabs.forEach((tab) => {
+                const tabRole = tab.dataset.tabRole || '';
+                const tabStatus = tab.dataset.tabStatus || '';
+                const isActive = tabStatus !== ''
+                    ? statusVal === tabStatus
+                    : (statusVal === '' && roleVal === tabRole);
+
+                tab.classList.toggle('bg-[#2A81CB]', isActive);
+                tab.classList.toggle('text-white', isActive);
+                tab.classList.toggle('shadow-sm', isActive);
+                tab.classList.toggle('bg-[#EAF2FA]/85', !isActive);
+                tab.classList.toggle('text-[#142B47]', !isActive);
+                tab.classList.toggle('hover:bg-[#E6F0FA]', !isActive);
+
+                const badge = tab.querySelector('[data-tab-count]');
+                if (badge) {
+                    badge.classList.toggle('bg-white/20', isActive);
+                    badge.classList.toggle('text-white', isActive);
+                    badge.classList.toggle('bg-white', !isActive);
+                    badge.classList.toggle('text-[#2A81CB]', !isActive);
+                }
+            });
+        }
+
+        async function fetchUsers(targetUrl) {
+            if (activeController) {
+                activeController.abort();
+            }
+            activeController = new AbortController();
+
+            tableContainer.classList.add('opacity-60');
+            spinner?.classList.remove('hidden');
+
+            try {
+                const response = await fetch(targetUrl, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'text/html',
+                    },
+                    signal: activeController.signal,
+                });
+
+                if (!response.ok) {
+                    throw new Error('Filter request failed');
+                }
+
+                tableContainer.innerHTML = await response.text();
+                window.history.replaceState(null, '', targetUrl);
+                syncQuickTabsState();
+            } catch (error) {
+                if (error.name !== 'AbortError') {
+                    window.location.href = targetUrl;
+                }
+            } finally {
+                tableContainer.classList.remove('opacity-60');
+                spinner?.classList.add('hidden');
+            }
+        }
+
+        function triggerFilterNow() {
+            clearTimeout(debounceTimer);
+            fetchUsers(buildFilterUrl());
+        }
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            triggerFilterNow();
+        });
+
+        searchInput.addEventListener('input', function () {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                fetchUsers(buildFilterUrl());
+            }, 220);
+        });
+
+        [roleSelect, statusSelect, sortSelect].forEach((selectEl) => {
+            selectEl.addEventListener('change', triggerFilterNow);
+        });
+
+        quickTabs.forEach((tab) => {
+            tab.addEventListener('click', function (event) {
+                event.preventDefault();
+                roleSelect.value = tab.dataset.tabRole || '';
+                statusSelect.value = tab.dataset.tabStatus || '';
+                triggerFilterNow();
+            });
+        });
+
+        tableContainer.addEventListener('click', function (event) {
+            const resetBtn = event.target.closest('[data-reset-filters]');
+            if (resetBtn) {
+                event.preventDefault();
+                searchInput.value = '';
+                roleSelect.value = '';
+                statusSelect.value = '';
+                sortSelect.value = 'id_desc';
+                triggerFilterNow();
+                return;
+            }
+
+            const sortLink = event.target.closest('[data-sort-link]');
+            if (sortLink) {
+                event.preventDefault();
+                if (sortLink.dataset.sortValue) {
+                    sortSelect.value = sortLink.dataset.sortValue;
+                }
+                fetchUsers(sortLink.href);
+                return;
+            }
+
+            const pageLink = event.target.closest('[data-pagination-wrap] a');
+            if (pageLink) {
+                event.preventDefault();
+                fetchUsers(pageLink.href);
+            }
+        });
+    })();
 </script>
-@endsection
+</x-app-layout>

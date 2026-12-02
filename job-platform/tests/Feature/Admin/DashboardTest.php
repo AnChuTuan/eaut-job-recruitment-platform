@@ -25,6 +25,13 @@ class DashboardTest extends TestCase
         ]);
     }
 
+    public function test_admin_accessing_root_dashboard_redirects_to_admin_dashboard(): void
+    {
+        $response = $this->actingAs($this->admin)->get(route('dashboard'));
+
+        $response->assertRedirect(route('admin.dashboard'));
+    }
+
     public function test_guest_is_redirected_when_accessing_dashboard(): void
     {
         $response = $this->get(route('admin.dashboard'));

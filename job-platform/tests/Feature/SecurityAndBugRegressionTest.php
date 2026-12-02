@@ -177,7 +177,7 @@ class SecurityAndBugRegressionTest extends TestCase
         ])->assertSessionHasErrors(['name', 'email']);
     }
 
-    public function test_remember_token_is_rotated_and_verification_synced_on_admin_actions(): void
+    public function test_remember_token_is_rotated_on_admin_email_update(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $employer = User::factory()->create([
@@ -185,27 +185,8 @@ class SecurityAndBugRegressionTest extends TestCase
             'remember_token' => 'old-remember-token',
             'email_verified_at' => null,
         ]);
-        $company = Company::create([
-            'user_id' => $employer->id,
-            'company_name' => 'Verify Sync Co',
-            'verification_status' => 'pending',
-        ]);
-        $verification = CompanyVerification::create([
-            'company_id' => $company->id,
-            'supporting_documents' => 'company-verifications/doc.pdf',
-            'status' => 'pending',
-        ]);
-
-        $this->actingAs($admin)->post(route('admin.users.manual-verify', $employer), [
-            'ticket_id' => 'TK-12345',
-            'verification_notes' => 'Verified business documents successfully.',
-        ])->assertSessionHas('success');
-
-        $this->assertSame('verified', $company->fresh()->verification_status);
-        $this->assertSame('verified', $verification->fresh()->status);
 
         $this->actingAs($admin)->patch(route('admin.users.update-email', $employer), [
-            'ticket_id' => 'TK-12346',
             'new_email' => 'recovered-employer@example.com',
             'reason' => 'User lost access to previous email inbox.',
         ])->assertSessionHas('success');

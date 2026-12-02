@@ -1,10 +1,11 @@
-@extends('layouts.admin')
+<x-app-layout>
+    <x-slot name="header">
+        <h2 class="text-lg font-extrabold leading-tight text-[#142B47]">
+            Chi tiết tài khoản #{{ $user->id }}
+        </h2>
+    </x-slot>
 
-@section('title', 'Hồ Sơ & Quản Trị Người Dùng #' . $user->id)
-@section('page_title', 'Chi tiết tài khoản #' . $user->id)
-
-@section('content')
-<div class="space-y-6">
+<div class="hyperos-container py-6 space-y-6">
     <!-- Breadcrumb & Back button -->
     <div class="glass-banner p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center space-x-3">
@@ -20,19 +21,7 @@
         </div>
 
         <div>
-            @if($user->account_status === 'active')
-                <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
-                    ● Trạng thái: Hoạt động (Active)
-                </span>
-            @elseif($user->account_status === 'suspended')
-                <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                    ▲ Trạng thái: Tạm khóa (Suspended)
-                </span>
-            @else
-                <span class="inline-flex items-center px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800">
-                    ✕ Trạng thái: Cấm vĩnh viễn (Banned)
-                </span>
-            @endif
+            @include('admin.users._status_badge', ['status' => $user->account_status, 'prefix' => 'Trạng thái'])
         </div>
     </div>
 
@@ -61,18 +50,12 @@
                     </div>
                     <div class="glass-inner p-3.5">
                         <dt class="text-xs text-[#142B47]/60">Vai trò (Role)</dt>
-                        <dd class="font-bold mt-0.5">
-                            @if($user->role === 'admin')
-                                <span class="text-rose-600">Quản trị viên</span>
-                            @elseif($user->role === 'employer')
-                                <span class="text-purple-700">Nhà tuyển dụng</span>
-                            @else
-                                <span class="text-[#2A81CB]">Ứng viên</span>
-                            @endif
+                        <dd class="mt-1">
+                            @include('admin.users._role_badge', ['role' => $user->role])
                         </dd>
                     </div>
                     <div class="glass-inner p-3.5">
-                        <dt class="text-xs text-[#142B47]/60">Trạng thái xác thực Email / Danh tính</dt>
+                        <dt class="text-xs text-[#142B47]/60">Trạng thái xác thực Email</dt>
                         <dd class="mt-0.5">
                             @if($user->email_verified_at)
                                 <span class="text-xs font-bold text-emerald-600">✓ Đã xác thực ({{ $user->email_verified_at->format('d/m/Y H:i') }})</span>
@@ -232,7 +215,7 @@
                     Bạn đang đăng nhập bằng tài khoản này. Không thể thao tác kiểm duyệt trên chính mình.
                 </div>
             @else
-                <div class="glass-card overflow-hidden" x-data="{ tab: 'moderate' }">
+                <div class="glass-card overflow-hidden" x-data="{ tab: '{{ $errors->hasAny(['new_email', 'reason']) ? 'recovery' : 'moderate' }}' }">
                     <div class="flex border-b border-white/70 bg-[#EAF2FA]/60 text-xs font-extrabold">
                         <button type="button" @click="tab = 'moderate'"
                                 :class="tab === 'moderate' ? 'bg-white/90 text-[#2A81CB] border-b-2 border-[#2A81CB]' : 'text-[#142B47]/65 hover:text-[#142B47]'"
@@ -295,15 +278,14 @@
                     <div x-show="tab === 'recovery'" class="p-6 space-y-5">
                         <div class="border-b border-white/70 pb-2">
                             <h3 class="text-sm font-extrabold text-[#142B47]">Hỗ trợ khôi phục tài khoản</h3>
-                            <p class="text-xs text-[#142B47]/65 mt-0.5">Tất cả thao tác khôi phục bắt buộc phải có mã <strong>Support Ticket ID</strong> (VD: TK-10294).</p>
+                            <p class="text-xs text-[#142B47]/65 mt-0.5">Hệ thống sẽ tự động sinh mã đối soát bảo mật và lưu vào Audit Log khi thực hiện.</p>
                         </div>
 
                         <div class="glass-inner p-4">
                             <h4 class="text-xs font-extrabold text-[#142B47] mb-1">1. Gửi liên kết đặt lại mật khẩu (A2)</h4>
                             <p class="text-[11px] text-[#142B47]/65 mb-3">Tạo token bảo mật đơn kỳ (Single-use token) và gửi tới email đăng ký của người dùng.</p>
-                            <form method="POST" action="{{ route('admin.users.password-reset-link', $user) }}" class="space-y-2.5">
+                            <form method="POST" action="{{ route('admin.users.password-reset-link', $user) }}">
                                 @csrf
-                                <input type="text" name="ticket_id" required placeholder="Mã Support Ticket (VD: TK-10294)" class="hyper-input text-xs">
                                 <button type="submit" class="btn-hyper-primary w-full text-xs !min-h-[40px] !py-2">
                                     Tạo Token & Gửi link Reset
                                 </button>
@@ -311,27 +293,13 @@
                         </div>
 
                         <div class="glass-inner p-4">
-                            <h4 class="text-xs font-extrabold text-[#142B47] mb-1">2. Xác minh danh tính thủ công (A3)</h4>
-                            <p class="text-[11px] text-[#142B47]/65 mb-3">Xác thực danh tính người dùng/doanh nghiệp dựa trên giấy tờ khiếu nại.</p>
-                            <form method="POST" action="{{ route('admin.users.manual-verify', $user) }}" class="space-y-2.5">
-                                @csrf
-                                <input type="text" name="ticket_id" required placeholder="Mã Support Ticket (VD: TK-10294)" class="hyper-input text-xs">
-                                <textarea name="verification_notes" rows="2" required placeholder="Ghi chú đối soát tài liệu / giấy tờ..." class="hyper-textarea text-xs"></textarea>
-                                <button type="submit" class="btn-hyper-secondary w-full text-xs !min-h-[40px] !py-2">
-                                    Xác nhận danh tính thủ công
-                                </button>
-                            </form>
-                        </div>
-
-                        <div class="glass-inner p-4">
-                            <h4 class="text-xs font-extrabold text-[#142B47] mb-1">3. Cập nhật Email đăng nhập (A4)</h4>
+                            <h4 class="text-xs font-extrabold text-[#142B47] mb-1">2. Cập nhật Email đăng nhập (A4)</h4>
                             <p class="text-[11px] text-[#142B47]/65 mb-3">Hỗ trợ đổi email đăng nhập khi người dùng mất quyền truy cập hòm thư cũ.</p>
                             <form method="POST" action="{{ route('admin.users.update-email', $user) }}" class="space-y-2.5">
                                 @csrf
                                 @method('PATCH')
-                                <input type="text" name="ticket_id" required placeholder="Mã Support Ticket (VD: TK-10294)" class="hyper-input text-xs">
-                                <input type="email" name="new_email" required placeholder="Email mới (chưa có trong hệ thống)" class="hyper-input text-xs">
-                                <input type="text" name="reason" required placeholder="Lý do đổi email đăng nhập..." class="hyper-input text-xs">
+                                <input type="email" name="new_email" value="{{ old('new_email') }}" required placeholder="Email mới (chưa có trong hệ thống)" class="hyper-input text-xs">
+                                <input type="text" name="reason" value="{{ old('reason') }}" required placeholder="Lý do đổi email đăng nhập (tối thiểu 5 ký tự)..." class="hyper-input text-xs">
                                 <button type="submit" class="btn-hyper-primary w-full text-xs !min-h-[40px] !py-2">
                                     Cập nhật Email đăng nhập
                                 </button>
@@ -354,4 +322,4 @@
     }
     document.addEventListener('DOMContentLoaded', checkDuration);
 </script>
-@endsection
+</x-app-layout>
