@@ -7,6 +7,7 @@ use App\Models\CandidateProfile;
 use App\Models\Cv;
 use App\Models\Job;
 use App\Models\Notification;
+use App\Services\WebNotificationMailer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class ApplicationController extends Controller
     /**
      * UC2: Apply for Job - Nộp đơn ứng tuyển.
      */
-    public function store(Request $request, Job $job): RedirectResponse
+    public function store(Request $request, Job $job, WebNotificationMailer $mailer): RedirectResponse
     {
         $user = Auth::user();
 
@@ -65,7 +66,7 @@ class ApplicationController extends Controller
             'cv_id.required_if' => 'Vui lòng chọn một CV đã lưu trong hồ sơ.',
             'cv_id.exists' => 'CV được chọn không hợp lệ.',
             'new_cv.required_if' => 'Vui lòng chọn file CV để tải lên.',
-            'new_cv.upload' => 'Không tải được file CV. Hãy chọn lại file và kiểm tra dung lượng tối đa 5MB.',
+            'new_cv.upload' => 'Máy chủ từ chối file CV. Giới hạn ứng dụng là 5MB; hãy kiểm tra cấu hình upload_max_filesize và post_max_size của PHP.',
             'new_cv.mimes' => 'File CV phải có định dạng PDF, DOC hoặc DOCX.',
             'new_cv.max' => 'Dung lượng file CV không được vượt quá 5MB.',
         ]);
@@ -95,7 +96,8 @@ class ApplicationController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($job, $user, $profile, $validated, $request, &$cvId, $cvUrl, $uploadedPath): void {
+            $notifications = DB::transaction(function () use ($job, $user, $profile, $validated, $request, &$cvId, $cvUrl, $uploadedPath): array {
+                $notifications = [];
                 $lockedProfile = CandidateProfile::query()->lockForUpdate()->findOrFail($profile->id);
 
                 if ($uploadedPath !== null && $lockedProfile->cvs()->count() < 5) {
@@ -128,7 +130,7 @@ class ApplicationController extends Controller
                 $employerUser = $job->company?->user;
 
                 if ($employerUser) {
-                    Notification::create([
+                    $notifications[] = Notification::create([
                         'user_id' => $employerUser->id,
                         'title' => 'Ứng viên mới ứng tuyển: '.$job->title,
                         'message' => "Ứng viên {$user->name} vừa nộp đơn ứng tuyển vào vị trí '{$job->title}'.",
@@ -137,12 +139,14 @@ class ApplicationController extends Controller
                 }
 
                 $companyName = $job->company?->company_name ?? 'Nhà tuyển dụng';
-                Notification::create([
+                $notifications[] = Notification::create([
                     'user_id' => $user->id,
                     'title' => 'Ứng tuyển thành công: '.$job->title,
                     'message' => "Bạn đã nộp đơn ứng tuyển thành công vào vị trí '{$job->title}' tại {$companyName}. Hãy chú ý kiểm tra thông báo từ nhà tuyển dụng nhé!",
                     'is_read' => false,
                 ]);
+
+                return $notifications;
             });
         } catch (UniqueConstraintViolationException) {
             if ($uploadedPath !== null) {
@@ -156,6 +160,10 @@ class ApplicationController extends Controller
             }
 
             throw $e;
+        }
+
+        foreach ($notifications as $notification) {
+            $mailer->send($notification);
         }
 
         return back()->with('success', 'Nộp đơn ứng tuyển thành công! Nhà tuyển dụng sẽ xem xét hồ sơ của bạn.');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\WebNotificationMail;
 use App\Models\Company;
 use App\Models\CompanyVerification;
 use App\Models\Job;
@@ -9,6 +10,7 @@ use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -28,6 +30,7 @@ class SecurityAndBugRegressionTest extends TestCase
 
     public function test_approving_job_notifies_its_employer(): void
     {
+        Mail::fake();
         $admin = User::factory()->create(['role' => 'admin']);
         $employer = User::factory()->create(['role' => 'employer']);
         $company = Company::create([
@@ -53,10 +56,13 @@ class SecurityAndBugRegressionTest extends TestCase
             'user_id' => $employer->id,
             'title' => 'Tin tuyển dụng đã được duyệt',
         ]);
+        Mail::assertSent(WebNotificationMail::class, fn (WebNotificationMail $mail): bool => $mail->hasTo($employer->email)
+            && $mail->notification->title === 'Tin tuyển dụng đã được duyệt');
         $this->actingAs($admin)
             ->patch(route('admin.moderation.approve', $job))
             ->assertRedirect();
         $this->assertSame(1, Notification::where('user_id', $employer->id)->count());
+        Mail::assertSentCount(1);
     }
 
     public function test_suspended_or_banned_user_cannot_login_or_keep_access(): void

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\WebNotificationMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +141,7 @@ class UserController extends Controller
      * Alternative Flow A1: Moderate Account (Warn, Suspend, Ban, Reactivate)
      * Thỏa mãn Security & Session Control: Hủy toàn bộ Refresh Token/Session khi Suspend/Ban.
      */
-    public function moderate(Request $request, User $user): RedirectResponse
+    public function moderate(Request $request, User $user, WebNotificationMailer $mailer): RedirectResponse
     {
         $validated = $request->validate([
             'action' => 'required|in:warn,suspend,ban,reactivate',
@@ -166,7 +167,7 @@ class UserController extends Controller
 
         switch ($action) {
             case 'warn':
-                DB::transaction(function () use ($currentAdmin, $user, $reason): void {
+                $notification = DB::transaction(function () use ($currentAdmin, $user, $reason): Notification {
                     AuditLog::create([
                         'admin_id' => $currentAdmin->id,
                         'target_type' => 'User',
@@ -175,12 +176,13 @@ class UserController extends Controller
                         'reason' => $reason,
                     ]);
 
-                    Notification::create([
+                    return Notification::create([
                         'user_id' => $user->id,
                         'title' => 'Cảnh báo vi phạm từ Quản trị viên',
                         'message' => $reason,
                     ]);
                 });
+                $mailer->send($notification);
 
                 return back()->with('success', "Đã ghi nhận cảnh báo và gửi thông báo vi phạm tới tài khoản {$user->name}.");
 
@@ -194,7 +196,7 @@ class UserController extends Controller
                 ];
                 $durationText = $durationMap[$duration] ?? $duration;
 
-                DB::transaction(function () use ($currentAdmin, $user, $durationText, $reason): void {
+                $notification = DB::transaction(function () use ($currentAdmin, $user, $durationText, $reason): Notification {
                     $user->account_status = 'suspended';
                     $user->setRememberToken(Str::random(60));
                     $user->save();
@@ -210,17 +212,18 @@ class UserController extends Controller
                         'reason' => "[Thời hạn: {$durationText}] {$reason}",
                     ]);
 
-                    Notification::create([
+                    return Notification::create([
                         'user_id' => $user->id,
                         'title' => 'Tài khoản của bạn đã bị tạm khóa',
                         'message' => "Tài khoản của bạn bị tạm khóa trong thời hạn: {$durationText}. Lý do: {$reason}",
                     ]);
                 });
+                $mailer->send($notification);
 
                 return back()->with('success', "Đã tạm khóa tài khoản {$user->name} ({$durationText}) và vô hiệu hóa toàn bộ phiên đăng nhập.");
 
             case 'ban':
-                DB::transaction(function () use ($currentAdmin, $user, $reason): void {
+                $notification = DB::transaction(function () use ($currentAdmin, $user, $reason): Notification {
                     $user->account_status = 'banned';
                     $user->setRememberToken(Str::random(60));
                     $user->save();
@@ -236,19 +239,20 @@ class UserController extends Controller
                         'reason' => $reason,
                     ]);
 
-                    Notification::create([
+                    return Notification::create([
                         'user_id' => $user->id,
                         'title' => 'Tài khoản của bạn đã bị cấm vĩnh viễn',
                         'message' => "Lý do: {$reason}. Vui lòng liên hệ hỗ trợ nếu cần khiếu nại.",
                     ]);
                 });
+                $mailer->send($notification);
 
                 return back()->with('success', "Đã cấm vĩnh viễn tài khoản {$user->name} và tước quyền truy cập hệ thống.");
 
             case 'reactivate':
                 $reactivateReason = $rawReason !== '' ? $rawReason : 'Khôi phục trạng thái hoạt động bình thường.';
 
-                DB::transaction(function () use ($currentAdmin, $user, $reactivateReason): void {
+                $notification = DB::transaction(function () use ($currentAdmin, $user, $reactivateReason): Notification {
                     $user->account_status = 'active';
                     $user->save();
 
@@ -260,12 +264,13 @@ class UserController extends Controller
                         'reason' => $reactivateReason,
                     ]);
 
-                    Notification::create([
+                    return Notification::create([
                         'user_id' => $user->id,
                         'title' => 'Tài khoản đã được mở khóa',
                         'message' => 'Tài khoản của bạn đã được quản trị viên khôi phục trạng thái hoạt động bình thường.',
                     ]);
                 });
+                $mailer->send($notification);
 
                 return back()->with('success', "Đã kích hoạt lại tài khoản {$user->name} thành công.");
         }

@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Mail\WebNotificationMail;
 use App\Models\AuditLog;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class UserManagementTest extends TestCase
@@ -152,6 +154,7 @@ class UserManagementTest extends TestCase
     public function test_admin_can_warn_user(): void
     {
         $reason = 'Cảnh báo lần 1 về hành vi spam hồ sơ.';
+        Mail::fake();
 
         $response = $this->actingAs($this->admin)->post(route('admin.users.moderate', $this->candidate), [
             'action' => 'warn',
@@ -176,6 +179,8 @@ class UserManagementTest extends TestCase
             'title' => 'Cảnh báo vi phạm từ Quản trị viên',
             'message' => $reason,
         ]);
+        Mail::assertSent(WebNotificationMail::class, fn (WebNotificationMail $mail): bool => $mail->hasTo($this->candidate->email)
+            && $mail->notification->message === $reason);
     }
 
     public function test_admin_can_suspend_user_and_sessions_are_invalidated(): void

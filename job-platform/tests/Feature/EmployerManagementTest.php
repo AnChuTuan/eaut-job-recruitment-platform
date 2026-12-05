@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\WebNotificationMail;
 use App\Models\Application;
 use App\Models\Company;
 use App\Models\CompanyVerification;
@@ -10,6 +11,7 @@ use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -62,6 +64,7 @@ class EmployerManagementTest extends TestCase
     public function test_employer_can_submit_and_admin_can_approve_or_reject_verification(): void
     {
         Storage::fake('local');
+        Mail::fake();
         $employer = User::factory()->create(['role' => 'employer']);
         $company = $this->createCompany($employer);
         $admin = User::factory()->create(['role' => 'admin']);
@@ -94,6 +97,8 @@ class EmployerManagementTest extends TestCase
             'user_id' => $employer->id,
             'title' => 'Công ty đã được xác minh',
         ]);
+        Mail::assertSent(WebNotificationMail::class, fn (WebNotificationMail $mail): bool => $mail->hasTo($employer->email)
+            && $mail->notification->title === 'Công ty đã được xác minh');
         $this->assertDatabaseHas('company_verifications', [
             'id' => $verification->id,
             'status' => 'verified',
@@ -126,7 +131,8 @@ class EmployerManagementTest extends TestCase
         $otherCompany = $this->createCompany($otherEmployer, 'Other Company');
         $job = $this->createJob($company, 'Developer');
         $otherJob = $this->createJob($otherCompany, 'Secret Position');
-        $candidate = User::factory()->create();
+        $candidate = User::factory()->create(['role' => 'candidate']);
+        Mail::fake();
         $otherCandidate = User::factory()->create(['name' => 'Private Candidate']);
 
         $application = Application::create([
@@ -160,10 +166,12 @@ class EmployerManagementTest extends TestCase
             'user_id' => $candidate->id,
             'title' => 'Trạng thái hồ sơ ứng tuyển đã thay đổi',
         ]);
+        Mail::assertSent(WebNotificationMail::class, fn (WebNotificationMail $mail): bool => $mail->hasTo($candidate->email));
         $this->actingAs($employer)->patch(route('employer.applicants.status', $application), [
             'status' => 'shortlisted',
         ])->assertRedirect();
         $this->assertSame(1, Notification::where('user_id', $candidate->id)->count());
+        Mail::assertSentCount(1);
 
         $this->actingAs($employer)->get(route('employer.applicants.cv', $application))
             ->assertOk()

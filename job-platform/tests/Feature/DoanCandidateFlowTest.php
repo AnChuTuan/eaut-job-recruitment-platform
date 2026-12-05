@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\WebNotificationMail;
 use App\Models\Application;
 use App\Models\CandidateProfile;
 use App\Models\Company;
@@ -11,12 +12,27 @@ use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DoanCandidateFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_web_notification_email_contains_the_notification_and_login_link(): void
+    {
+        $notification = new Notification([
+            'title' => 'Application status updated',
+            'message' => 'Your application was shortlisted.',
+        ]);
+
+        $html = (new WebNotificationMail($notification))->render();
+
+        $this->assertStringContainsString('Application status updated', $html);
+        $this->assertStringContainsString('Your application was shortlisted.', $html);
+        $this->assertStringContainsString(route('login'), $html);
+    }
 
     public function test_notification_item_opens_full_message_details(): void
     {
@@ -98,6 +114,7 @@ class DoanCandidateFlowTest extends TestCase
     {
         Storage::fake('public');
         Storage::fake('local');
+        Mail::fake();
 
         // Create employer & company
         $employer = User::create([
@@ -169,6 +186,11 @@ class DoanCandidateFlowTest extends TestCase
         $this->assertDatabaseHas('notifications', [
             'user_id' => $employer->id,
         ]);
+        Mail::assertSent(WebNotificationMail::class, fn (WebNotificationMail $mail): bool => $mail->hasTo($candidate->email)
+            && $mail->notification->title === 'Ứng tuyển thành công: '.$job->title);
+        Mail::assertSent(WebNotificationMail::class, fn (WebNotificationMail $mail): bool => $mail->hasTo($employer->email)
+            && $mail->notification->title === 'Ứng viên mới ứng tuyển: '.$job->title);
+        Mail::assertSentCount(2);
 
         // 2. Chống nộp trùng (Duplicate Prevention): Try applying again
         $duplicateResponse = $this->actingAs($candidate)->post('/jobs/'.$job->id.'/apply', [

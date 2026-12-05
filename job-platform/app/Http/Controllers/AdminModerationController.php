@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Job;
 use App\Models\Notification;
+use App\Services\WebNotificationMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -123,7 +124,7 @@ class AdminModerationController extends Controller
     /**
      * Approve a job posting and record the action in audit_logs.
      */
-    public function approve(Request $request, Job $job): RedirectResponse
+    public function approve(Request $request, Job $job, WebNotificationMailer $mailer): RedirectResponse
     {
         $this->ensureAdminRole();
 
@@ -153,12 +154,15 @@ class AdminModerationController extends Controller
 
         $note = trim((string) ($validated['reason'] ?? ''));
 
-        $this->applyModerationAction(
+        $notification = $this->applyModerationAction(
             $job,
             'approved',
             'approve_job',
             $note !== '' ? $note : null
         );
+        if ($notification !== null) {
+            $mailer->send($notification);
+        }
 
         return redirect()
             ->route('admin.moderation.index')
@@ -270,12 +274,13 @@ class AdminModerationController extends Controller
         return trim($validated['reason']);
     }
 
-    private function applyModerationAction(Job $job, string $newStatus, string $auditAction, ?string $reason): void
+    private function applyModerationAction(Job $job, string $newStatus, string $auditAction, ?string $reason): ?Notification
     {
-        DB::transaction(function () use ($job, $newStatus, $auditAction, $reason): void {
+        return DB::transaction(function () use ($job, $newStatus, $auditAction, $reason): ?Notification {
             $lockedJob = Job::query()->lockForUpdate()->findOrFail($job->id);
             abort_if($lockedJob->status === 'banned' || $lockedJob->status === 'draft', 409, 'Trạng thái tin tuyển dụng không hợp lệ để kiểm duyệt.');
 
+            $notification = null;
             $statusChanged = $lockedJob->status !== $newStatus;
             $lockedJob->status = $newStatus;
             $lockedJob->save();
@@ -284,7 +289,7 @@ class AdminModerationController extends Controller
                 $lockedJob->loadMissing('company.user');
                 $employer = $lockedJob->company?->user;
                 if ($employer) {
-                    Notification::create([
+                    $notification = Notification::create([
                         'user_id' => $employer->id,
                         'title' => 'Tin tuyển dụng đã được duyệt',
                         'message' => "Tin tuyển dụng \"{$lockedJob->title}\" đã được duyệt và hiện đã hiển thị công khai.",
@@ -300,6 +305,8 @@ class AdminModerationController extends Controller
                 'action' => $auditAction,
                 'reason' => $reason,
             ]);
+
+            return $notification;
         });
     }
 }

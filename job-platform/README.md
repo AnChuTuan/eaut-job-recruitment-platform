@@ -9,7 +9,13 @@
 
 ## PHP upload limits
 
-CV uploads are limited to 5 MB by the application. The PHP runtime serving the app must use `upload_max_filesize = 6M` and `post_max_size = 8M`. `public/.user.ini` applies these values to CGI/FastCGI deployments; for `php artisan serve`, set them in the active PHP CLI configuration and restart the server.
+CV uploads are limited to 5 MB by the application. The repository configures PHP upload limits for each supported local server:
+
+- On XAMPP Apache with mod_php, serve the `public` directory and allow `.htaccess` overrides; `public/.htaccess` sets `upload_max_filesize = 6M` and `post_max_size = 8M`.
+- On CGI/FastCGI, `public/.user.ini` sets the same limits.
+- For the PHP built-in server, run `powershell -ExecutionPolicy Bypass -File .\scripts\serve.ps1`. It creates the public storage link, prefers `C:\xampp\php\php.exe` when present, otherwise it uses PHP from `PATH`, and starts the server with the required limits.
+
+The limits are set above the application's 5 MB CV limit to account for multipart form overhead.
 
 ## About Laravel
 

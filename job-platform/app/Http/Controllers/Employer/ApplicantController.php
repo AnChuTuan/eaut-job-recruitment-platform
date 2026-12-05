@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Employer;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\Notification;
+use App\Services\WebNotificationMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -59,7 +60,7 @@ class ApplicantController extends Controller
         return view('employer.applicants.show', compact('application'));
     }
 
-    public function updateStatus(Request $request, Application $application): RedirectResponse
+    public function updateStatus(Request $request, Application $application, WebNotificationMailer $mailer): RedirectResponse
     {
         $this->authorizeApplication($request, $application);
 
@@ -74,24 +75,29 @@ class ApplicantController extends Controller
             'hired' => 'Đã tuyển',
         ];
 
-        DB::transaction(function () use ($application, $validated, $statusLabels): void {
+        $notification = DB::transaction(function () use ($application, $validated, $statusLabels): ?Notification {
             $lockedApplication = Application::query()
                 ->lockForUpdate()
                 ->findOrFail($application->id);
 
             if ($lockedApplication->status === $validated['status']) {
-                return;
+                return null;
             }
 
             $lockedApplication->update($validated);
             $jobTitle = $lockedApplication->job?->title ?? 'công việc';
-            Notification::create([
+
+            return Notification::create([
                 'user_id' => $lockedApplication->candidate_id,
                 'title' => 'Trạng thái hồ sơ ứng tuyển đã thay đổi',
                 'message' => "Nhà tuyển dụng đã cập nhật hồ sơ của bạn cho vị trí \"{$jobTitle}\" thành \"{$statusLabels[$validated['status']]}\".",
                 'is_read' => false,
             ]);
         });
+
+        if ($notification !== null) {
+            $mailer->send($notification);
+        }
 
         return back()->with('status', 'Đã cập nhật trạng thái hồ sơ ứng tuyển.');
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Company;
 use App\Models\CompanyVerification;
 use App\Models\Notification;
+use App\Services\WebNotificationMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -136,9 +137,12 @@ class CompanyVerificationController extends Controller
         ]);
     }
 
-    public function approve(Request $request, CompanyVerification $verification): RedirectResponse
+    public function approve(Request $request, CompanyVerification $verification, WebNotificationMailer $mailer): RedirectResponse
     {
-        $this->review($request, $verification, 'verified', null);
+        $notification = $this->review($request, $verification, 'verified', null);
+        if ($notification !== null) {
+            $mailer->send($notification);
+        }
 
         return back()->with('status', 'Đã duyệt hồ sơ xác minh công ty.');
     }
@@ -158,8 +162,8 @@ class CompanyVerificationController extends Controller
         CompanyVerification $verification,
         string $status,
         ?string $reason
-    ): void {
-        DB::transaction(function () use ($request, $verification, $status, $reason): void {
+    ): ?Notification {
+        return DB::transaction(function () use ($request, $verification, $status, $reason): ?Notification {
             $lockedVerification = CompanyVerification::query()
                 ->lockForUpdate()
                 ->findOrFail($verification->id);
@@ -175,13 +179,15 @@ class CompanyVerificationController extends Controller
             $company->update(['verification_status' => $status]);
 
             if ($status === 'verified' && $company->user) {
-                Notification::create([
+                return Notification::create([
                     'user_id' => $company->user->id,
                     'title' => 'Công ty đã được xác minh',
                     'message' => "Hồ sơ xác minh của công ty \"{$company->company_name}\" đã được Admin duyệt thành công.",
                     'is_read' => false,
                 ]);
             }
+
+            return null;
         });
     }
 }

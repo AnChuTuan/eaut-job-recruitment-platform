@@ -61,6 +61,7 @@ class CvController extends Controller
             'cv_title.required' => 'Vui lòng nhập tên gợi nhớ cho CV.',
             'cv_title.max' => 'Tên gợi nhớ không được vượt quá 150 ký tự.',
             'cv_file.required' => 'Vui lòng chọn file CV.',
+            'cv_file.upload' => 'Máy chủ từ chối file CV. Giới hạn ứng dụng là 5MB; hãy kiểm tra cấu hình upload_max_filesize và post_max_size của PHP.',
             'cv_file.mimes' => 'Chỉ chấp nhận tệp định dạng PDF, DOC hoặc DOCX.',
             'cv_file.max' => 'Dung lượng file tối đa là 5MB.',
         ]);
