@@ -21,6 +21,15 @@ class CompanyProfileController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        $website = $request->input('website');
+        if (is_string($website)) {
+            $website = trim($website);
+            if ($website !== '' && ! preg_match('/^[a-z][a-z0-9+.-]*:/i', $website)) {
+                $website = 'https://'.$website;
+            }
+            $request->merge(['website' => $website === '' ? null : $website]);
+        }
+
         $validated = $request->validate([
             'company_name' => ['required', 'string', 'max:200'],
             'tax_code' => ['nullable', 'string', 'max:50'],
@@ -32,6 +41,9 @@ class CompanyProfileController extends Controller
             'company_size' => ['nullable', 'string', 'max:50'],
             'description' => ['nullable', 'string', 'max:10000'],
             'logo' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+        ], [
+            'website.url' => 'Vui lòng nhập tên miền hợp lệ, ví dụ congty.vn.',
+            'website.max' => 'Địa chỉ website không được vượt quá 255 ký tự.',
         ]);
 
         $company = Company::firstOrNew(['user_id' => $request->user()->id]);

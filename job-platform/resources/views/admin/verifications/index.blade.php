@@ -1,6 +1,9 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="text-lg font-extrabold leading-tight text-[#142B47]">Duyệt xác minh công ty</h2>
+        <div>
+            <h2 class="text-lg font-extrabold leading-tight text-[#142B47]">Duyệt xác minh công ty</h2>
+            <p class="mt-1 text-xs text-[#142B47]/65">Chỉ hiển thị công ty đã gửi hồ sơ và giấy tờ xác minh.</p>
+        </div>
     </x-slot>
 
     <div class="hyperos-container py-6 space-y-6">

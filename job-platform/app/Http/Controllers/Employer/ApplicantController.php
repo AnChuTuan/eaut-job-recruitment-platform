@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Employer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Application;
+use App\Models\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -64,7 +66,32 @@ class ApplicantController extends Controller
         $validated = $request->validate([
             'status' => ['required', Rule::in(['pending', 'reviewing', 'shortlisted', 'rejected', 'hired'])],
         ]);
-        $application->update($validated);
+        $statusLabels = [
+            'pending' => 'Mới',
+            'reviewing' => 'Đang xem xét',
+            'shortlisted' => 'Phù hợp',
+            'rejected' => 'Từ chối',
+            'hired' => 'Đã tuyển',
+        ];
+
+        DB::transaction(function () use ($application, $validated, $statusLabels): void {
+            $lockedApplication = Application::query()
+                ->lockForUpdate()
+                ->findOrFail($application->id);
+
+            if ($lockedApplication->status === $validated['status']) {
+                return;
+            }
+
+            $lockedApplication->update($validated);
+            $jobTitle = $lockedApplication->job?->title ?? 'công việc';
+            Notification::create([
+                'user_id' => $lockedApplication->candidate_id,
+                'title' => 'Trạng thái hồ sơ ứng tuyển đã thay đổi',
+                'message' => "Nhà tuyển dụng đã cập nhật hồ sơ của bạn cho vị trí \"{$jobTitle}\" thành \"{$statusLabels[$validated['status']]}\".",
+                'is_read' => false,
+            ]);
+        });
 
         return back()->with('status', 'Đã cập nhật trạng thái hồ sơ ứng tuyển.');
     }

@@ -212,7 +212,7 @@
                 <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1z" />
                 </svg>
-                <span>Users</span>
+                <span>Người dùng</span>
             </a>
             <a href="{{ route('admin.moderation.index') }}" class="hyperos-dock-item {{ request()->routeIs('admin.moderation.*') ? 'is-active' : '' }}">
                 <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -224,7 +224,7 @@
                 <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944" />
                 </svg>
-                <span>Công ty</span>
+                <span>Duyệt công ty</span>
             </a>
         </nav>
     </div>

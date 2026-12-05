@@ -183,7 +183,7 @@ class EmployerJobController extends Controller
 
         $actionType = $request->input('action_type', 'submit');
         $isDraftOrPreview = in_array($actionType, ['draft', 'preview'], true);
-        $validated = $this->validateJob($request, $isDraftOrPreview);
+        $validated = $this->validateJob($request, $isDraftOrPreview, $job);
 
         $status = $isDraftOrPreview ? 'draft' : 'pending';
 
@@ -311,7 +311,7 @@ class EmployerJobController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function validateJob(Request $request, bool $isDraft): array
+    private function validateJob(Request $request, bool $isDraft, ?Job $job = null): array
     {
         $deadlineRule = $isDraft
             ? ['required', 'date']
@@ -321,9 +321,19 @@ class EmployerJobController extends Controller
             ? ['required', 'string']
             : ['required', 'string', 'min:20'];
 
+        $categories = Job::CATEGORIES;
+        if ($job?->category && ! in_array($job->category, $categories, true)) {
+            $categories[] = $job->category;
+        }
+
+        $locations = Job::LOCATIONS;
+        if ($job?->location && ! in_array($job->location, $locations, true)) {
+            $locations[] = $job->location;
+        }
+
         return $request->validate([
             'title' => ['required', 'string', 'max:200'],
-            'category' => ['required', 'string', 'max:100'],
+            'category' => ['required', 'string', 'max:100', Rule::in($categories)],
             'job_level' => ['nullable', 'string', 'max:50'],
             'employment_type' => ['nullable', 'string', 'max:50'],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000'],
@@ -337,7 +347,7 @@ class EmployerJobController extends Controller
                 Rule::when($request->filled('salary_min'), ['gte:salary_min']),
             ],
             'currency' => ['required', 'string', 'in:VND,USD'],
-            'location' => ['required', 'string', 'max:150'],
+            'location' => ['required', 'string', 'max:150', Rule::in($locations)],
             'description' => $descriptionRule,
             'requirements' => ['nullable', 'string', 'max:15000'],
             'benefits' => ['nullable', 'string', 'max:15000'],
@@ -345,8 +355,9 @@ class EmployerJobController extends Controller
         ], [
             'title.required' => 'Vui lòng nhập tiêu đề tin tuyển dụng.',
             'title.max' => 'Tiêu đề không được vượt quá 200 ký tự.',
-            'category.required' => 'Vui lòng chọn hoặc nhập ngành nghề.',
+            'category.required' => 'Vui lòng chọn ngành nghề.',
             'category.max' => 'Ngành nghề không được vượt quá 100 ký tự.',
+            'category.in' => 'Ngành nghề không có trong danh sách lựa chọn.',
             'quantity.required' => 'Vui lòng nhập số lượng cần tuyển.',
             'quantity.integer' => 'Số lượng cần tuyển phải là số nguyên.',
             'quantity.min' => 'Số lượng cần tuyển tối thiểu là 1.',
@@ -360,8 +371,9 @@ class EmployerJobController extends Controller
             'salary_max.gte' => 'Mức lương tối đa phải lớn hơn hoặc bằng mức lương tối thiểu.',
             'currency.required' => 'Vui lòng chọn đơn vị tiền tệ.',
             'currency.in' => 'Đơn vị tiền tệ chỉ hỗ trợ VND hoặc USD.',
-            'location.required' => 'Vui lòng nhập địa điểm làm việc.',
+            'location.required' => 'Vui lòng chọn địa điểm làm việc.',
             'location.max' => 'Địa điểm làm việc không được vượt quá 150 ký tự.',
+            'location.in' => 'Địa điểm làm việc không có trong danh sách lựa chọn.',
             'description.required' => 'Vui lòng nhập mô tả công việc.',
             'description.min' => 'Mô tả công việc khi gửi duyệt cần tối thiểu 20 ký tự.',
         ]);

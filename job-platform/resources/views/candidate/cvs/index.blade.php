@@ -101,6 +101,7 @@
                     </h3>
                     <span class="text-xs text-[#142B47]/55 font-semibold">Tối đa 5 CV</span>
                 </div>
+                <p class="text-[11px] text-[#142B47]/60 -mt-4 mb-5">Bấm tên CV để mở PDF trong tab mới; DOC/DOCX sẽ được tải xuống.</p>
 
                 @if($cvs->isEmpty())
                     <div class="text-center py-10">
@@ -124,7 +125,11 @@
 
                                     <div class="space-y-1">
                                         <div class="flex items-center gap-2 flex-wrap">
-                                            <h4 class="font-bold text-sm text-[#142B47]">{{ $cv->cv_title }}</h4>
+                                            <a href="{{ route('candidate.cvs.preview', $cv) }}" target="_blank" rel="noopener"
+                                               title="Mở hoặc tải CV trong tab mới"
+                                               class="font-bold text-sm text-[#142B47] hover:text-[#2A81CB] hover:underline">
+                                                {{ $cv->cv_title }}
+                                            </a>
                                             @if($cv->is_default)
                                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#2A81CB] text-white">
                                                     CV Mặc định

@@ -11,6 +11,24 @@ class Job extends Model
 {
     use HasFactory;
 
+    public const CATEGORIES = [
+        'Công nghệ thông tin',
+        'Kinh doanh & Bán hàng',
+        'Logistics & Vận chuyển',
+        'Marketing & Truyền thông',
+        'Phân tích dữ liệu',
+        'Tài chính - Kế toán',
+        'Thiết kế đồ họa / UI-UX',
+    ];
+
+    public const LOCATIONS = [
+        'Hà Nội',
+        'TP. Hồ Chí Minh',
+        'Đà Nẵng',
+        'Toàn quốc',
+        'Remote',
+    ];
+
     /**
      * Mass assignable attributes.
      */
@@ -74,6 +92,13 @@ class Job extends Model
     {
         return $query->where('status', 'approved')
                      ->whereDate('deadline', '>=', now()->toDateString());
+    }
+
+    public function getIsUrgentAttribute(): bool
+    {
+        return $this->deadline !== null
+            && $this->deadline->greaterThanOrEqualTo(today())
+            && $this->deadline->lessThanOrEqualTo(today()->addDays(3));
     }
 
     /**

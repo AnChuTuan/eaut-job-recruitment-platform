@@ -39,7 +39,8 @@
                         </div>
                         <div>
                             <x-input-label for="website" value="Website" />
-                            <x-text-input id="website" name="website" type="url" class="mt-1 block w-full" :value="old('website', $company?->website)" placeholder="https://" />
+                            <x-text-input id="website" name="website" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" maxlength="255" class="mt-1 block w-full" :value="old('website', $company?->website)" placeholder="congty.vn hoặc https://congty.vn" />
+                            <p class="mt-1 text-[11px] text-[#142B47]/60">Có thể nhập tên miền không cần https://; hệ thống sẽ tự bổ sung.</p>
                             <x-input-error :messages="$errors->get('website')" class="mt-2" />
                         </div>
                         <div>

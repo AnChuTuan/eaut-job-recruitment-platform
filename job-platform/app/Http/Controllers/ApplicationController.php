@@ -65,6 +65,7 @@ class ApplicationController extends Controller
             'cv_id.required_if' => 'Vui lòng chọn một CV đã lưu trong hồ sơ.',
             'cv_id.exists' => 'CV được chọn không hợp lệ.',
             'new_cv.required_if' => 'Vui lòng chọn file CV để tải lên.',
+            'new_cv.upload' => 'Không tải được file CV. Hãy chọn lại file và kiểm tra dung lượng tối đa 5MB.',
             'new_cv.mimes' => 'File CV phải có định dạng PDF, DOC hoặc DOCX.',
             'new_cv.max' => 'Dung lượng file CV không được vượt quá 5MB.',
         ]);

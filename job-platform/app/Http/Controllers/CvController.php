@@ -180,9 +180,40 @@ class CvController extends Controller
     }
 
     /**
+     * Open PDF CVs in the browser; Word files are downloaded.
+     */
+    public function preview(Cv $cv): StreamedResponse
+    {
+        ['disk' => $disk, 'path' => $path] = $this->resolveAuthorizedCvLocation($cv);
+        $safeTitle = Str::slug($cv->cv_title) ?: 'cv';
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION)) ?: 'pdf';
+
+        if ($extension === 'pdf') {
+            return Storage::disk($disk)->response($path, "{$safeTitle}.pdf", [
+                'Content-Type' => 'application/pdf',
+                'X-Content-Type-Options' => 'nosniff',
+            ], 'inline');
+        }
+
+        return Storage::disk($disk)->download($path, "{$safeTitle}.{$extension}");
+    }
+
+    /**
      * UC9: Tải xuống file CV (kiểm tra quyền sở hữu chặt chẽ).
      */
     public function download(Cv $cv): StreamedResponse
+    {
+        ['disk' => $disk, 'path' => $path] = $this->resolveAuthorizedCvLocation($cv);
+        $safeTitle = Str::slug($cv->cv_title) ?: 'cv';
+        $extension = pathinfo($path, PATHINFO_EXTENSION) ?: 'pdf';
+
+        return Storage::disk($disk)->download($path, "{$safeTitle}.{$extension}");
+    }
+
+    /**
+     * @return array{disk: string, path: string}
+     */
+    private function resolveAuthorizedCvLocation(Cv $cv): array
     {
         $user = Auth::user();
         abort_unless($user !== null, 403);
@@ -199,20 +230,12 @@ class CvController extends Controller
             abort(403, 'Bạn không có quyền truy cập CV này.');
         }
 
-        $relativePath = ltrim((string) preg_replace('#^/?storage/#', '', (string) $cv->cv_url), '/');
-        if ($relativePath === '') {
-            abort(404, 'Tệp CV không tồn tại trên hệ thống.');
-        }
+        $path = ltrim((string) preg_replace('#^/?storage/#', '', (string) $cv->cv_url), '/');
+        abort_unless($path !== '', 404, 'Tệp CV không tồn tại trên hệ thống.');
 
-        $disk = Storage::disk('local')->exists($relativePath) ? 'local' : 'public';
+        $disk = Storage::disk('local')->exists($path) ? 'local' : 'public';
+        abort_unless(Storage::disk($disk)->exists($path), 404, 'Tệp CV không tồn tại trên hệ thống.');
 
-        if (Storage::disk($disk)->exists($relativePath)) {
-            $safeTitle = Str::slug($cv->cv_title) ?: 'cv';
-            $extension = pathinfo($relativePath, PATHINFO_EXTENSION) ?: 'pdf';
-
-            return Storage::disk($disk)->download($relativePath, "{$safeTitle}.{$extension}");
-        }
-
-        abort(404, 'Tệp CV không tồn tại trên hệ thống.');
+        return ['disk' => $disk, 'path' => $path];
     }
 }

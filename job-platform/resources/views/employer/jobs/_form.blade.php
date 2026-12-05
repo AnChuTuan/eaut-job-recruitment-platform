@@ -47,31 +47,38 @@
                 <label for="category" class="block text-xs font-extrabold uppercase tracking-wider text-[#142B47] mb-1.5">
                     Ngành nghề <span class="text-rose-500">*</span>
                 </label>
-                <input type="text" id="category" name="category"
-                    value="{{ old('category', $job->category) }}"
-                    maxlength="100" required list="antdd-category-list"
-                    placeholder="VD: Công nghệ thông tin"
-                    class="hyper-input">
-                <datalist id="antdd-category-list">
-                    <option value="Công nghệ thông tin">
-                    <option value="Kinh doanh / Bán hàng">
-                    <option value="Marketing / Truyền thông">
-                    <option value="Kế toán / Tài chính">
-                    <option value="Nhân sự / Hành chính">
-                    <option value="Thiết kế / Sáng tạo">
-                    <option value="Kỹ thuật / Cơ khí">
-                </datalist>
+                @php
+                    $categoryOptions = \App\Models\Job::CATEGORIES;
+                    $selectedCategory = old('category', $job->category);
+                @endphp
+                <select id="category" name="category" required class="hyper-select">
+                    <option value="">-- Chọn ngành nghề --</option>
+                    @foreach ($categoryOptions as $category)
+                        <option value="{{ $category }}" @selected($selectedCategory === $category)>{{ $category }}</option>
+                    @endforeach
+                    @if ($job->exists && $selectedCategory === $job->category && $selectedCategory && ! in_array($selectedCategory, $categoryOptions, true))
+                        <option value="{{ $selectedCategory }}" selected>{{ $selectedCategory }} (giá trị hiện tại)</option>
+                    @endif
+                </select>
             </div>
 
             <div>
                 <label for="location" class="block text-xs font-extrabold uppercase tracking-wider text-[#142B47] mb-1.5">
                     Địa điểm làm việc <span class="text-rose-500">*</span>
                 </label>
-                <input type="text" id="location" name="location"
-                    value="{{ old('location', $job->location) }}"
-                    maxlength="150" required
-                    placeholder="VD: Hà Nội / TP. Hồ Chí Minh / Remote"
-                    class="hyper-input">
+                @php
+                    $locationOptions = \App\Models\Job::LOCATIONS;
+                    $selectedLocation = old('location', $job->location);
+                @endphp
+                <select id="location" name="location" required class="hyper-select">
+                    <option value="">-- Chọn địa điểm --</option>
+                    @foreach ($locationOptions as $location)
+                        <option value="{{ $location }}" @selected($selectedLocation === $location)>{{ $location }}</option>
+                    @endforeach
+                    @if ($job->exists && $selectedLocation === $job->location && $selectedLocation && ! in_array($selectedLocation, $locationOptions, true))
+                        <option value="{{ $selectedLocation }}" selected>{{ $selectedLocation }} (giá trị hiện tại)</option>
+                    @endif
+                </select>
             </div>
 
             <div>

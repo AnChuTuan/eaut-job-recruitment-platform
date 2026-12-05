@@ -32,7 +32,33 @@
             };
         @endphp
 
-        <div class="hyperos-shell" x-data="{ mobileDrawerOpen: false, helpModalOpen: false }" @keydown.escape.window="helpModalOpen = false; mobileDrawerOpen = false">
+        <div class="hyperos-shell" x-data="{
+            mobileDrawerOpen: false,
+            helpModalOpen: false,
+            unreadNotificationCount: @js($unreadCount),
+            async markNotificationRead(url, notification) {
+                notification.readError = null;
+                try {
+                    const response = await fetch(url, {
+                        method: 'PATCH',
+                        headers: {
+                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                            'Accept': 'application/json',
+                        },
+                    });
+                    if (! response.ok) {
+                        throw new Error('Notification read request failed.');
+                    }
+                    if (! notification.isRead) {
+                        notification.isRead = true;
+                        this.unreadNotificationCount = Math.max(0, this.unreadNotificationCount - 1);
+                    }
+                } catch (error) {
+                    console.error('Could not mark notification as read.', error);
+                    notification.readError = 'Không cập nhật được trạng thái đã đọc. Vui lòng thử lại.';
+                }
+            },
+        }" @keydown.escape.window="helpModalOpen = false; mobileDrawerOpen = false">
 
             <!-- =================================================================
                  DESKTOP (>= 1200px: 260px) & TABLET (768-1199px: 84px Rail)
@@ -248,31 +274,53 @@
                     </button>
                     @if($currentUser)
                         <!-- Mobile Notification Bell -->
-                        <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                            <button @click="open = !open" type="button" aria-label="Thông báo"
+                        <div class="relative" x-data="{ open: false, selectedNotification: null }" @click.outside="open = false; selectedNotification = null" @keydown.escape.window="open = false; selectedNotification = null">
+                            <button @click="open = !open; selectedNotification = null" type="button" aria-label="Thông báo"
                                     class="w-11 h-11 rounded-full bg-[#EAF2FA] text-[#142B47] hover:text-[#2A81CB] flex items-center justify-center relative transition">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                                 </svg>
                                 @if($unreadCount > 0)
-                                    <span class="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+                                    <span x-show="unreadNotificationCount > 0" x-text="unreadNotificationCount > 9 ? '9+' : unreadNotificationCount" class="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
                                         {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                                     </span>
                                 @endif
                             </button>
 
                             <div x-show="open" x-cloak x-transition
-                                 class="absolute right-0 mt-2 w-72 glass-surface-strong rounded-[20px] overflow-hidden z-50">
+                                 class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] max-h-[75vh] glass-surface-strong rounded-[20px] overflow-y-auto z-50">
                                 <div class="px-4 py-3 bg-[#EAF2FA]/80 border-b border-white/60 flex items-center justify-between">
                                     <h4 class="font-bold text-xs text-[#142B47]">Thông báo</h4>
-                                    <span class="text-[11px] font-semibold text-[#2A81CB]">{{ $unreadCount }} chưa đọc</span>
+                                    <span class="text-[11px] font-semibold text-[#2A81CB]" x-text="unreadNotificationCount + ' chưa đọc'">{{ $unreadCount }} chưa đọc</span>
                                 </div>
-                                <div class="max-h-64 overflow-y-auto divide-y divide-white/50">
+                                <div x-show="selectedNotification" x-cloak class="p-4">
+                                    <button @click="selectedNotification = null" type="button" class="mb-3 text-xs font-bold text-[#2A81CB] hover:underline">
+                                        ← Quay lại danh sách
+                                    </button>
+                                    <h5 class="font-bold text-sm text-[#142B47]" x-text="selectedNotification ? selectedNotification.title : ''"></h5>
+                                    <p class="text-[10px] text-[#142B47]/55 mt-1" x-text="selectedNotification ? selectedNotification.createdAt : ''"></p>
+                                    <p class="text-xs text-[#142B47]/80 mt-3 leading-relaxed whitespace-pre-line break-words"
+                                       x-text="selectedNotification ? selectedNotification.message : ''"></p>
+                                    <p x-show="selectedNotification && selectedNotification.readError" x-text="selectedNotification ? selectedNotification.readError : ''" role="alert" class="mt-3 text-xs text-rose-700"></p>
+                                    <button x-show="selectedNotification && selectedNotification.readError" @click="markNotificationRead(selectedNotification.readUrl, selectedNotification)" type="button" class="mt-2 text-xs font-bold text-[#2A81CB] hover:underline">
+                                        Thử cập nhật lại
+                                    </button>
+                                </div>
+                                <div x-show="!selectedNotification" class="divide-y divide-white/50">
                                     @forelse($recentNotifications as $item)
-                                        <div class="p-3">
+                                        <button type="button"
+                                                class="block w-full p-3 text-left hover:bg-[#E6F0FA]/60 transition"
+                                                aria-label="Xem toàn bộ thông báo: {{ $item->title }}"
+                                                data-title="{{ $item->title }}"
+                                                data-message="{{ $item->message }}"
+                                                data-created-at="{{ $item->created_at->format('d/m/Y H:i') }}"
+                                                data-is-read="{{ $item->is_read ? '1' : '0' }}"
+                                                data-read-url="{{ route('notifications.read', $item) }}"
+                                                @click="selectedNotification = { title: $el.dataset.title, message: $el.dataset.message, createdAt: $el.dataset.createdAt, isRead: $el.dataset.isRead === '1', readUrl: $el.dataset.readUrl, readError: null }; if (!selectedNotification.isRead) markNotificationRead(selectedNotification.readUrl, selectedNotification)">
                                             <p class="font-semibold text-xs text-[#142B47]">{{ $item->title }}</p>
                                             <p class="text-xs text-[#142B47]/70 mt-0.5 line-clamp-2">{{ $item->message }}</p>
-                                        </div>
+                                            <span class="text-[10px] text-[#2A81CB] mt-1 block">Nhấn để xem chi tiết</span>
+                                        </button>
                                     @empty
                                         <div class="p-4 text-center text-xs text-[#142B47]/60">Chưa có thông báo nào.</div>
                                     @endforelse
@@ -340,7 +388,7 @@
 
                 <!-- Desktop & Tablet Top Glass Utility Header -->
                 <div class="hidden md:block hyperos-container pt-4">
-                    <div class="glass-nav rounded-[24px] px-5 py-3 flex items-center justify-between gap-4">
+                    <div class="glass-nav relative z-50 rounded-[24px] px-5 py-3 flex items-center justify-between gap-4">
                         <div class="flex items-center gap-3 min-w-0">
                             @isset($header)
                                 <div class="text-[#142B47] truncate">{{ $header }}</div>
@@ -365,32 +413,54 @@
                             </button>
                             @if($currentUser)
                                 <!-- Notifications Bell -->
-                                <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                                    <button @click="open = !open" type="button" aria-label="Thông báo"
+                                <div class="relative" x-data="{ open: false, selectedNotification: null }" @click.outside="open = false; selectedNotification = null" @keydown.escape.window="open = false; selectedNotification = null">
+                                    <button @click="open = !open; selectedNotification = null" type="button" aria-label="Thông báo"
                                             class="w-10 h-10 rounded-full bg-[#EAF2FA]/80 hover:bg-[#E1EEFA] text-[#142B47] hover:text-[#2A81CB] flex items-center justify-center relative transition">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                                         </svg>
                                         @if($unreadCount > 0)
-                                            <span class="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+                                            <span x-show="unreadNotificationCount > 0" x-text="unreadNotificationCount > 9 ? '9+' : unreadNotificationCount" class="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
                                                 {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                                             </span>
                                         @endif
                                     </button>
 
                                     <div x-show="open" x-cloak x-transition
-                                         class="absolute right-0 mt-2 w-80 sm:w-96 glass-surface-strong rounded-[24px] overflow-hidden z-50">
+                                         class="absolute right-0 mt-2 w-80 sm:w-96 max-h-[75vh] glass-surface-strong rounded-[24px] overflow-y-auto z-50">
                                         <div class="px-4 py-3 bg-[#EAF2FA]/85 border-b border-white/60 flex items-center justify-between">
                                             <h4 class="font-bold text-sm text-[#142B47]">Thông báo</h4>
-                                            <span class="text-xs font-semibold text-[#2A81CB]">{{ $unreadCount }} chưa đọc</span>
+                                            <span class="text-xs font-semibold text-[#2A81CB]" x-text="unreadNotificationCount + ' chưa đọc'">{{ $unreadCount }} chưa đọc</span>
                                         </div>
-                                        <div class="max-h-72 overflow-y-auto divide-y divide-white/50">
+                                        <div x-show="selectedNotification" x-cloak class="p-5">
+                                            <button @click="selectedNotification = null" type="button" class="mb-3 text-xs font-bold text-[#2A81CB] hover:underline">
+                                                ← Quay lại danh sách
+                                            </button>
+                                            <h5 class="font-bold text-sm text-[#142B47]" x-text="selectedNotification ? selectedNotification.title : ''"></h5>
+                                            <p class="text-[10px] text-[#142B47]/55 mt-1" x-text="selectedNotification ? selectedNotification.createdAt : ''"></p>
+                                            <p class="text-xs text-[#142B47]/80 mt-3 leading-relaxed whitespace-pre-line break-words"
+                                               x-text="selectedNotification ? selectedNotification.message : ''"></p>
+                                            <p x-show="selectedNotification && selectedNotification.readError" x-text="selectedNotification ? selectedNotification.readError : ''" role="alert" class="mt-3 text-xs text-rose-700"></p>
+                                            <button x-show="selectedNotification && selectedNotification.readError" @click="markNotificationRead(selectedNotification.readUrl, selectedNotification)" type="button" class="mt-2 text-xs font-bold text-[#2A81CB] hover:underline">
+                                                Thử cập nhật lại
+                                            </button>
+                                        </div>
+                                        <div x-show="!selectedNotification" class="divide-y divide-white/50">
                                             @forelse($recentNotifications as $item)
-                                                <div class="p-3.5 hover:bg-[#E6F0FA]/50 transition">
+                                                <button type="button"
+                                                        class="block w-full p-3.5 text-left hover:bg-[#E6F0FA]/50 transition"
+                                                        aria-label="Xem toàn bộ thông báo: {{ $item->title }}"
+                                                        data-title="{{ $item->title }}"
+                                                        data-message="{{ $item->message }}"
+                                                        data-created-at="{{ $item->created_at->format('d/m/Y H:i') }}"
+                                                        data-is-read="{{ $item->is_read ? '1' : '0' }}"
+                                                        data-read-url="{{ route('notifications.read', $item) }}"
+                                                        @click="selectedNotification = { title: $el.dataset.title, message: $el.dataset.message, createdAt: $el.dataset.createdAt, isRead: $el.dataset.isRead === '1', readUrl: $el.dataset.readUrl, readError: null }; if (!selectedNotification.isRead) markNotificationRead(selectedNotification.readUrl, selectedNotification)">
                                                     <p class="font-semibold text-xs text-[#142B47]">{{ $item->title }}</p>
                                                     <p class="text-xs text-[#142B47]/70 mt-1 line-clamp-2">{{ $item->message }}</p>
                                                     <span class="text-[10px] text-[#142B47]/50 mt-1 block">{{ $item->created_at->diffForHumans() }}</span>
-                                                </div>
+                                                    <span class="text-[10px] text-[#2A81CB] mt-1 block">Nhấn để xem chi tiết</span>
+                                                </button>
                                             @empty
                                                 <div class="p-5 text-center text-xs text-[#142B47]/60">
                                                     Chưa có thông báo nào.
@@ -470,12 +540,18 @@
                         @endif
 
                         @if(session('status'))
+                            @php
+                                $statusMessage = match (session('status')) {
+                                    'password-updated' => 'Đã đổi mật khẩu thành công.',
+                                    default => session('status'),
+                                };
+                            @endphp
                             <div class="mb-3 p-4 rounded-[20px] glass-card border-emerald-200/80 bg-emerald-50/85 text-emerald-900 flex items-center justify-between" x-data="{ show: true }" x-show="show">
                                 <div class="flex items-center gap-3">
                                     <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
-                                    <span class="text-sm font-semibold">{{ session('status') }}</span>
+                                    <span class="text-sm font-semibold">{{ $statusMessage }}</span>
                                 </div>
                                 <button @click="show = false" type="button" class="text-emerald-700 hover:text-emerald-900 p-1">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>

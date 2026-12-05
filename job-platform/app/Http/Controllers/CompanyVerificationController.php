@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Company;
 use App\Models\CompanyVerification;
+use App\Models\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,8 +96,15 @@ class CompanyVerificationController extends Controller
     public function adminShow(CompanyVerification $verification): View
     {
         $verification->load(['company', 'reviewer']);
+        $documentPath = (string) $verification->supporting_documents;
+        $documentMimeType = $documentPath !== '' && Storage::disk('local')->exists($documentPath)
+            ? Storage::disk('local')->mimeType($documentPath)
+            : null;
+        if (! in_array($documentMimeType, ['application/pdf', 'image/jpeg', 'image/png'], true)) {
+            $documentMimeType = null;
+        }
 
-        return view('admin.verifications.show', compact('verification'));
+        return view('admin.verifications.show', compact('verification', 'documentMimeType'));
     }
 
     public function downloadDocument(CompanyVerification $verification)
@@ -108,6 +116,24 @@ class CompanyVerificationController extends Controller
         $extension = pathinfo($docPath, PATHINFO_EXTENSION) ?: 'pdf';
 
         return Storage::disk('local')->download($docPath, "giay-phep-{$companySlug}.{$extension}");
+    }
+
+    public function previewDocument(CompanyVerification $verification)
+    {
+        $docPath = (string) $verification->supporting_documents;
+        abort_unless($docPath !== '' && Storage::disk('local')->exists($docPath), 404);
+
+        $mimeType = Storage::disk('local')->mimeType($docPath);
+        abort_unless(in_array($mimeType, ['application/pdf', 'image/jpeg', 'image/png'], true), 415);
+
+        $companySlug = Str::slug($verification->company?->company_name ?? 'company') ?: 'company';
+        $extension = pathinfo($docPath, PATHINFO_EXTENSION) ?: 'pdf';
+
+        return response()->file(Storage::disk('local')->path($docPath), [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => "inline; filename=\"giay-phep-{$companySlug}.{$extension}\"",
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function approve(Request $request, CompanyVerification $verification): RedirectResponse
@@ -145,8 +171,17 @@ class CompanyVerificationController extends Controller
                 'reviewed_at' => now(),
                 'rejection_reason' => $reason,
             ]);
-            Company::query()->whereKey($lockedVerification->company_id)
-                ->update(['verification_status' => $status]);
+            $company = Company::query()->with('user')->findOrFail($lockedVerification->company_id);
+            $company->update(['verification_status' => $status]);
+
+            if ($status === 'verified' && $company->user) {
+                Notification::create([
+                    'user_id' => $company->user->id,
+                    'title' => 'Công ty đã được xác minh',
+                    'message' => "Hồ sơ xác minh của công ty \"{$company->company_name}\" đã được Admin duyệt thành công.",
+                    'is_read' => false,
+                ]);
+            }
         });
     }
 }

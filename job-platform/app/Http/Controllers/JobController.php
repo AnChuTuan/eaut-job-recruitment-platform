@@ -108,14 +108,8 @@ class JobController extends Controller
 
         $jobs = $query->paginate(9)->withQueryString();
 
-        // Gộp lấy categories & locations của các job đang hoạt động trong 1 query duy nhất
-        $filterMeta = Job::active()
-            ->select(['category', 'location'])
-            ->distinct()
-            ->get();
-
-        $categories = $filterMeta->pluck('category')->filter()->unique()->sort()->values();
-        $locations = $filterMeta->pluck('location')->filter()->unique()->sort()->values();
+        $categories = Job::CATEGORIES;
+        $locations = Job::LOCATIONS;
         $employmentTypes = ['Full-time', 'Part-time', 'Remote', 'Hybrid', 'Internship'];
         $jobLevels = ['Intern', 'Fresher', 'Junior', 'Middle', 'Senior', 'Leader', 'Manager'];
 

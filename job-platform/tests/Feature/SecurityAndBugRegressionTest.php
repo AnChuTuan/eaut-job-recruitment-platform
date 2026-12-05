@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\CompanyVerification;
 use App\Models\Job;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -14,6 +15,49 @@ use Tests\TestCase;
 class SecurityAndBugRegressionTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_job_is_urgent_only_when_deadline_is_within_three_days(): void
+    {
+        $this->travelTo(now()->startOfDay());
+
+        $this->assertTrue((new Job(['deadline' => today()]))->is_urgent);
+        $this->assertTrue((new Job(['deadline' => today()->addDays(3)]))->is_urgent);
+        $this->assertFalse((new Job(['deadline' => today()->addDays(4)]))->is_urgent);
+        $this->assertFalse((new Job(['deadline' => today()->subDay()]))->is_urgent);
+    }
+
+    public function test_approving_job_notifies_its_employer(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employer = User::factory()->create(['role' => 'employer']);
+        $company = Company::create([
+            'user_id' => $employer->id,
+            'company_name' => 'Moderation Notification Co',
+        ]);
+        $job = Job::create([
+            'company_id' => $company->id,
+            'title' => 'Job awaiting moderation',
+            'category' => 'IT',
+            'quantity' => 1,
+            'deadline' => now()->addDays(10)->toDateString(),
+            'location' => 'Hanoi',
+            'description' => 'Job description for moderation notification.',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($admin)
+            ->patch(route('admin.moderation.approve', $job))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $employer->id,
+            'title' => 'Tin tuyển dụng đã được duyệt',
+        ]);
+        $this->actingAs($admin)
+            ->patch(route('admin.moderation.approve', $job))
+            ->assertRedirect();
+        $this->assertSame(1, Notification::where('user_id', $employer->id)->count());
+    }
 
     public function test_suspended_or_banned_user_cannot_login_or_keep_access(): void
     {

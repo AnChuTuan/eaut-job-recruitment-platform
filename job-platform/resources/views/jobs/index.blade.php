@@ -357,7 +357,7 @@
                                                     {{ $job->title }}
                                                 </a>
 
-                                                @if($job->deadline && $job->deadline->diffInDays(now()) <= 3 && $job->deadline->isFuture())
+                                                @if($job->is_urgent)
                                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200">
                                                         Gấp
                                                     </span>

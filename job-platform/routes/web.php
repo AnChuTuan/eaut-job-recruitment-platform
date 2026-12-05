@@ -11,6 +11,7 @@ use App\Http\Controllers\Employer\ApplicantController;
 use App\Http\Controllers\Employer\CompanyProfileController;
 use App\Http\Controllers\EmployerJobController;
 use App\Http\Controllers\JobController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\AdminMiddleware;
 
@@ -30,6 +31,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
 });
 
 /* ========================================================================= */
@@ -67,6 +70,7 @@ Route::middleware(['auth', 'role:candidate'])->prefix('candidate')->name('candid
     Route::post('/cvs', [CvController::class, 'store'])->name('cvs.store');
     Route::post('/cvs/{cv}/default', [CvController::class, 'setDefault'])->name('cvs.default');
     Route::delete('/cvs/{cv}', [CvController::class, 'destroy'])->name('cvs.destroy');
+    Route::get('/cvs/{cv}/preview', [CvController::class, 'preview'])->name('cvs.preview');
     Route::get('/cvs/{cv}/download', [CvController::class, 'download'])->name('cvs.download');
 });
 
@@ -107,6 +111,7 @@ Route::middleware(['auth', 'role:employer'])->prefix('employer')->name('employer
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/verifications', [CompanyVerificationController::class, 'adminIndex'])->name('verifications.index');
     Route::get('/verifications/{verification}', [CompanyVerificationController::class, 'adminShow'])->name('verifications.show');
+    Route::get('/verifications/{verification}/document/preview', [CompanyVerificationController::class, 'previewDocument'])->name('verifications.document.preview');
     Route::get('/verifications/{verification}/document', [CompanyVerificationController::class, 'downloadDocument'])->name('verifications.document');
     Route::patch('/verifications/{verification}/approve', [CompanyVerificationController::class, 'approve'])->name('verifications.approve');
     Route::patch('/verifications/{verification}/reject', [CompanyVerificationController::class, 'reject'])->name('verifications.reject');

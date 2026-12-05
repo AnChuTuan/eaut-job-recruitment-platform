@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 
 class Company extends Model
 {
@@ -47,7 +48,7 @@ class Company extends Model
         // Remove only a leading 'storage/' prefix and leading slash, then generate asset URL.
         $clean = ltrim((string) preg_replace('#^/?storage/#', '', $url), '/');
 
-        return asset('storage/'.$clean);
+        return Storage::disk('public')->url($clean);
     }
 
     /**

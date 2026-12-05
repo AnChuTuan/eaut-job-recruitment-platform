@@ -169,7 +169,20 @@
                             </div>
                             <div class="glass-inner p-3.5">
                                 <dt class="text-xs font-semibold text-[#142B47]/60">Website</dt>
-                                <dd class="font-bold text-[#2A81CB] mt-0.5 break-all">{{ $company->website ?: 'Chưa cập nhật' }}</dd>
+                                @php
+                                    $websiteUrl = $company->website;
+                                    $websiteScheme = $websiteUrl ? strtolower((string) parse_url($websiteUrl, PHP_URL_SCHEME)) : '';
+                                    $clickableWebsite = $websiteUrl
+                                        && in_array($websiteScheme, ['http', 'https'], true)
+                                        && filter_var($websiteUrl, FILTER_VALIDATE_URL);
+                                @endphp
+                                <dd class="font-bold mt-0.5 break-all">
+                                    @if ($clickableWebsite)
+                                        <a href="{{ $websiteUrl }}" target="_blank" rel="noopener noreferrer" class="text-[#2A81CB] hover:underline">{{ $websiteUrl }}</a>
+                                    @else
+                                        <span class="text-[#142B47]">{{ $websiteUrl ?: 'Chưa cập nhật' }}</span>
+                                    @endif
+                                </dd>
                             </div>
                         </dl>
                     </div>

@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\Company;
 use App\Models\CompanyVerification;
 use App\Models\Job;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -25,6 +26,7 @@ class EmployerManagementTest extends TestCase
             'company_name' => 'Acme Vietnam',
             'email' => 'contact@acme.test',
             'industry' => 'Technology',
+            'website' => 'acme.vn',
             'logo' => UploadedFile::fake()->createWithContent(
                 'logo.png',
                 base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l0cAAAAASUVORK5CYII=')
@@ -36,12 +38,25 @@ class EmployerManagementTest extends TestCase
             'user_id' => $employer->id,
             'company_name' => 'Acme Vietnam',
             'email' => 'contact@acme.test',
+            'website' => 'https://acme.vn',
         ]);
         Storage::disk('public')->assertExists($employer->fresh()->company->logo_url);
         $this->actingAs($employer)->get(route('employer.company.edit'))
             ->assertOk()
+            ->assertSee('type="text" inputmode="url"', false)
+            ->assertSee('Có thể nhập tên miền không cần https://')
             ->assertSee('Acme Vietnam');
         $this->get(route('employer.verification.create'))->assertOk();
+    }
+
+    public function test_company_website_rejects_non_http_schemes(): void
+    {
+        $employer = User::factory()->create(['role' => 'employer']);
+
+        $this->actingAs($employer)->put(route('employer.company.update'), [
+            'company_name' => 'Unsafe Website Co',
+            'website' => 'javascript:alert(1)',
+        ])->assertSessionHasErrors('website');
     }
 
     public function test_employer_can_submit_and_admin_can_approve_or_reject_verification(): void
@@ -60,11 +75,25 @@ class EmployerManagementTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.verifications.index'))->assertOk();
         $this->get(route('admin.verifications.show', $verification))->assertOk();
-        $this->get(route('admin.verifications.document', $verification))->assertOk();
+        $this->get(route('admin.verifications.show', $verification))
+            ->assertSee('Xem trước giấy phép kinh doanh')
+            ->assertSee('Mở bản xem trước')
+            ->assertSee('Tải xuống');
+        $this->get(route('admin.verifications.document.preview', $verification))
+            ->assertOk()
+            ->assertHeader('Content-Disposition', 'inline; filename="giay-phep-test-company.pdf"')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->get(route('admin.verifications.document', $verification))
+            ->assertOk()
+            ->assertHeader('Content-Disposition');
 
         $this->actingAs($admin)->patch(route('admin.verifications.approve', $verification))
             ->assertRedirect();
         $this->assertDatabaseHas('companies', ['id' => $company->id, 'verification_status' => 'verified']);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $employer->id,
+            'title' => 'Công ty đã được xác minh',
+        ]);
         $this->assertDatabaseHas('company_verifications', [
             'id' => $verification->id,
             'status' => 'verified',
@@ -85,6 +114,7 @@ class EmployerManagementTest extends TestCase
             'status' => 'rejected',
             'rejection_reason' => 'Thông tin giấy phép chưa rõ.',
         ]);
+        $this->assertSame(1, Notification::where('user_id', $employer->id)->count());
     }
 
     public function test_employer_applicants_are_scoped_to_company_and_cv_is_downloaded_through_authorized_route(): void
@@ -126,6 +156,14 @@ class EmployerManagementTest extends TestCase
             'status' => 'shortlisted',
         ])->assertRedirect();
         $this->assertDatabaseHas('applications', ['id' => $application->id, 'status' => 'shortlisted']);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $candidate->id,
+            'title' => 'Trạng thái hồ sơ ứng tuyển đã thay đổi',
+        ]);
+        $this->actingAs($employer)->patch(route('employer.applicants.status', $application), [
+            'status' => 'shortlisted',
+        ])->assertRedirect();
+        $this->assertSame(1, Notification::where('user_id', $candidate->id)->count());
 
         $this->actingAs($employer)->get(route('employer.applicants.cv', $application))
             ->assertOk()
@@ -138,6 +176,82 @@ class EmployerManagementTest extends TestCase
 
         $this->actingAs($candidate)->get(route('employer.company.edit'))->assertForbidden();
         $this->actingAs($candidate)->get(route('admin.verifications.index'))->assertForbidden();
+    }
+
+    public function test_admin_can_preview_uploaded_company_license_image_inline(): void
+    {
+        Storage::fake('local');
+        $employer = User::factory()->create(['role' => 'employer']);
+        $this->createCompany($employer);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($employer)->post(route('employer.verification.submit'), [
+            'supporting_document' => UploadedFile::fake()->createWithContent(
+                'license.png',
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l0cAAAAASUVORK5CYII=')
+            ),
+        ])->assertRedirect();
+        $verification = CompanyVerification::firstOrFail();
+
+        $this->actingAs($admin)->get(route('admin.verifications.document.preview', $verification))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Content-Disposition', 'inline; filename="giay-phep-test-company.png"');
+    }
+
+    public function test_admin_moderation_company_website_is_clickable_only_for_http_urls(): void
+    {
+        $employer = User::factory()->create(['role' => 'employer']);
+        $company = $this->createCompany($employer);
+        $company->update(['website' => 'https://acme.example']);
+        $job = $this->createJob($company, 'Admin moderation website link');
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('admin.moderation.show', $job))
+            ->assertOk()
+            ->assertSee('<a href="https://acme.example" target="_blank" rel="noopener noreferrer"', false);
+
+        $company->update(['website' => 'javascript:alert(1)']);
+        $this->get(route('admin.moderation.show', $job))
+            ->assertOk()
+            ->assertDontSee('<a href="javascript:alert(1)"', false)
+            ->assertSee('javascript:alert(1)');
+    }
+
+    public function test_employer_job_form_uses_fixed_options_and_rejects_unknown_values(): void
+    {
+        $employer = User::factory()->create(['role' => 'employer']);
+        $this->createCompany($employer);
+
+        $this->actingAs($employer)->get(route('employer.jobs.create'))
+            ->assertOk()
+            ->assertSee('<select id="category"', false)
+            ->assertSee('<select id="location"', false)
+            ->assertSee('Công nghệ thông tin')
+            ->assertSee('TP. Hồ Chí Minh');
+
+        $this->post(route('employer.jobs.store'), [
+            'action_type' => 'draft',
+            'title' => 'Test job',
+            'category' => 'Made up category',
+            'quantity' => 1,
+            'deadline' => now()->toDateString(),
+            'currency' => 'VND',
+            'location' => 'Made up location',
+            'description' => 'Draft description',
+        ])->assertSessionHasErrors(['category', 'location']);
+    }
+
+    public function test_edit_form_keeps_existing_legacy_job_options_available(): void
+    {
+        $employer = User::factory()->create(['role' => 'employer']);
+        $company = $this->createCompany($employer);
+        $job = $this->createJob($company, 'Legacy job');
+
+        $this->actingAs($employer)->get(route('employer.jobs.edit', $job))
+            ->assertOk()
+            ->assertSee('Engineering (giá trị hiện tại)')
+            ->assertSee('Hanoi (giá trị hiện tại)');
     }
 
     public function test_registration_can_create_employers_but_never_admins(): void

@@ -18,7 +18,26 @@
                     <p class="mt-4 rounded-[16px] bg-rose-50/90 border border-rose-200 p-3.5 text-sm text-rose-800">Lý do từ chối trước đó: {{ $verification->rejection_reason }}</p>
                 @endif
 
-                <a href="{{ route('admin.verifications.document', $verification) }}" class="btn-hyper-secondary text-xs mt-5">Tải giấy phép kinh doanh</a>
+                @if ($documentMimeType === 'application/pdf')
+                    <iframe
+                        src="{{ route('admin.verifications.document.preview', $verification) }}"
+                        title="Xem trước giấy phép kinh doanh"
+                        class="mt-5 h-[70vh] min-h-[420px] w-full rounded-2xl border border-[#D8E5F3] bg-white"
+                    ></iframe>
+                @elseif (in_array($documentMimeType, ['image/jpeg', 'image/png'], true))
+                    <img
+                        src="{{ route('admin.verifications.document.preview', $verification) }}"
+                        alt="Giấy phép kinh doanh của {{ $verification->company?->company_name ?? 'công ty' }}"
+                        class="mt-5 max-h-[70vh] w-full rounded-2xl border border-[#D8E5F3] bg-white object-contain"
+                    >
+                @else
+                    <p class="mt-5 text-sm text-[#142B47]/70">Không thể xem trước định dạng giấy phép này trong trình duyệt.</p>
+                @endif
+
+                <div class="mt-4 flex flex-wrap gap-3">
+                    <a href="{{ route('admin.verifications.document.preview', $verification) }}" target="_blank" rel="noopener noreferrer" class="btn-hyper-secondary text-xs">Mở bản xem trước</a>
+                    <a href="{{ route('admin.verifications.document', $verification) }}" class="btn-hyper-secondary text-xs">Tải xuống</a>
+                </div>
             </section>
 
             @if ($verification->status === 'pending')

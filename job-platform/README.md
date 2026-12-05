@@ -7,6 +7,10 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## PHP upload limits
+
+CV uploads are limited to 5 MB by the application. The PHP runtime serving the app must use `upload_max_filesize = 6M` and `post_max_size = 8M`. `public/.user.ini` applies these values to CGI/FastCGI deployments; for `php artisan serve`, set them in the active PHP CLI configuration and restart the server.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

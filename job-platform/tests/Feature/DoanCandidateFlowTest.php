@@ -7,6 +7,7 @@ use App\Models\CandidateProfile;
 use App\Models\Company;
 use App\Models\Cv;
 use App\Models\Job;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -16,6 +17,51 @@ use Tests\TestCase;
 class DoanCandidateFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_notification_item_opens_full_message_details(): void
+    {
+        $candidate = User::factory()->create(['role' => 'candidate']);
+        $title = 'Application update';
+        $message = 'Your application was received and forwarded to the hiring team with the complete details.';
+
+        Notification::create([
+            'user_id' => $candidate->id,
+            'title' => $title,
+            'message' => $message,
+            'is_read' => false,
+        ]);
+
+        $this->actingAs($candidate)->get(route('jobs.index'))
+            ->assertOk()
+            ->assertSee('aria-label="Xem toàn bộ thông báo: '.$title.'"', false)
+            ->assertSee('data-message="'.$message.'"', false)
+            ->assertSee('data-read-url="'.route('notifications.read', Notification::where('user_id', $candidate->id)->first()).'"', false)
+            ->assertSee('← Quay lại danh sách')
+            ->assertSee('x-text="selectedNotification ? selectedNotification.message : \'\'"', false);
+    }
+
+    public function test_notification_is_marked_read_only_for_its_owner(): void
+    {
+        $candidate = User::factory()->create(['role' => 'candidate']);
+        $otherCandidate = User::factory()->create(['role' => 'candidate']);
+        $notification = Notification::create([
+            'user_id' => $candidate->id,
+            'title' => 'Thông báo kiểm thử',
+            'message' => 'Nội dung kiểm thử.',
+            'is_read' => false,
+        ]);
+
+        $this->actingAs($otherCandidate)
+            ->patchJson(route('notifications.read', $notification))
+            ->assertNotFound();
+        $this->assertDatabaseHas('notifications', ['id' => $notification->id, 'is_read' => false]);
+
+        $this->actingAs($candidate)
+            ->patchJson(route('notifications.read', $notification))
+            ->assertOk()
+            ->assertJson(['is_read' => true]);
+        $this->assertDatabaseHas('notifications', ['id' => $notification->id, 'is_read' => true]);
+    }
 
     /**
      * UC1: Test Job Search, Filter, and Job Description Page.
@@ -90,7 +136,17 @@ class DoanCandidateFlowTest extends TestCase
             'completion_score' => 50,
         ]);
 
-        $cvFile = UploadedFile::fake()->create('my_resume.pdf', 500, 'application/pdf');
+        $this->actingAs($candidate)
+            ->from('/jobs/'.$job->id)
+            ->post('/jobs/'.$job->id.'/apply', [
+                'cv_option' => 'new',
+                'new_cv' => UploadedFile::fake()->create('oversized_resume.pdf', 6000, 'application/pdf'),
+                ])
+                ->assertSessionHasErrors([
+                    'new_cv' => 'Dung lượng file CV không được vượt quá 5MB.',
+                ]);
+
+        $cvFile = UploadedFile::fake()->create('my_resume.pdf', 3000, 'application/pdf');
 
         // 1. Submit application with new CV
         $response = $this->actingAs($candidate)->post('/jobs/'.$job->id.'/apply', [
@@ -197,5 +253,44 @@ class DoanCandidateFlowTest extends TestCase
         $deleteResponse = $this->actingAs($candidate)->delete("/candidate/cvs/{$firstCv->id}");
         $deleteResponse->assertSessionHas('success');
         $this->assertEquals(4, $profile->cvs()->count());
+    }
+
+    public function test_candidate_can_open_pdf_cv_inline_but_cannot_preview_another_candidates_cv(): void
+    {
+        Storage::fake('local');
+        $candidate = User::factory()->create(['role' => 'candidate']);
+        $profile = CandidateProfile::create([
+            'user_id' => $candidate->id,
+            'completion_score' => 50,
+        ]);
+        $cv = Cv::create([
+            'candidate_profile_id' => $profile->id,
+            'cv_title' => 'PDF resume',
+            'cv_url' => 'cvs/resume.pdf',
+            'file_size' => 100,
+            'is_default' => true,
+        ]);
+        Storage::disk('local')->put($cv->cv_url, '%PDF-1.4 test content');
+
+        $response = $this->actingAs($candidate)->get(route('candidate.cvs.preview', $cv));
+        $response->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertStringContainsString('inline', $response->baseResponse->headers->get('content-disposition'));
+        $this->actingAs($candidate)->get(route('candidate.cvs.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('candidate.cvs.preview', $cv).'" target="_blank" rel="noopener"', false);
+
+        $wordCv = Cv::create([
+            'candidate_profile_id' => $profile->id,
+            'cv_title' => 'Word resume',
+            'cv_url' => 'cvs/resume.docx',
+            'file_size' => 100,
+            'is_default' => false,
+        ]);
+        Storage::disk('local')->put($wordCv->cv_url, 'test word document');
+        $wordResponse = $this->actingAs($candidate)->get(route('candidate.cvs.preview', $wordCv));
+        $this->assertStringContainsString('attachment', $wordResponse->baseResponse->headers->get('content-disposition'));
+
+        $otherCandidate = User::factory()->create(['role' => 'candidate']);
+        $this->actingAs($otherCandidate)->get(route('candidate.cvs.preview', $cv))->assertForbidden();
     }
 }

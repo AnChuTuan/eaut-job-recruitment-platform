@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Job;
+use App\Models\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -275,8 +276,22 @@ class AdminModerationController extends Controller
             $lockedJob = Job::query()->lockForUpdate()->findOrFail($job->id);
             abort_if($lockedJob->status === 'banned' || $lockedJob->status === 'draft', 409, 'Trạng thái tin tuyển dụng không hợp lệ để kiểm duyệt.');
 
+            $statusChanged = $lockedJob->status !== $newStatus;
             $lockedJob->status = $newStatus;
             $lockedJob->save();
+
+            if ($statusChanged && $newStatus === 'approved') {
+                $lockedJob->loadMissing('company.user');
+                $employer = $lockedJob->company?->user;
+                if ($employer) {
+                    Notification::create([
+                        'user_id' => $employer->id,
+                        'title' => 'Tin tuyển dụng đã được duyệt',
+                        'message' => "Tin tuyển dụng \"{$lockedJob->title}\" đã được duyệt và hiện đã hiển thị công khai.",
+                        'is_read' => false,
+                    ]);
+                }
+            }
 
             AuditLog::create([
                 'admin_id' => Auth::id(),
