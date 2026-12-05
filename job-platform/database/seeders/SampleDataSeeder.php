@@ -145,7 +145,7 @@ class SampleDataSeeder extends Seeder
             [
                 'company_index' => 1,
                 'title' => 'Chuyên viên UI/UX Designer',
-                'category' => 'Thiết kế đồ họa / UI-UX',
+                'category' => 'Thiết kế, Mỹ thuật & Kiến trúc',
                 'job_level' => 'Middle',
                 'employment_type' => 'Full-time',
                 'quantity' => 2,
@@ -163,7 +163,7 @@ class SampleDataSeeder extends Seeder
             [
                 'company_index' => 1,
                 'title' => 'Thực tập sinh Marketing / Content Creator (Intern)',
-                'category' => 'Marketing & Truyền thông',
+                'category' => 'Marketing, Truyền thông',
                 'job_level' => 'Intern',
                 'employment_type' => 'Internship',
                 'quantity' => 3,
@@ -199,7 +199,7 @@ class SampleDataSeeder extends Seeder
             [
                 'company_index' => 3,
                 'title' => 'Chuyên viên Phân tích Dữ liệu Kinh doanh (Data Analyst)',
-                'category' => 'Phân tích dữ liệu',
+                'category' => 'Công nghệ thông tin',
                 'job_level' => 'Junior',
                 'employment_type' => 'Remote',
                 'quantity' => 2,
@@ -217,7 +217,7 @@ class SampleDataSeeder extends Seeder
             [
                 'company_index' => 4,
                 'title' => 'Chuyên viên Kế toán Tổng hợp',
-                'category' => 'Tài chính - Kế toán',
+                'category' => 'Tài chính, Kế toán & Ngân hàng',
                 'job_level' => 'Middle',
                 'employment_type' => 'Full-time',
                 'quantity' => 1,

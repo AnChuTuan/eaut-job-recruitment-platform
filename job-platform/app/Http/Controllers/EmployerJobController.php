@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Job;
 use Illuminate\Http\RedirectResponse;
@@ -160,6 +161,12 @@ class EmployerJobController extends Controller
                 ->with('error', 'Tin tuyển dụng đã bị khóa vĩnh viễn và không thể chỉnh sửa.');
         }
 
+        if ($job->status === 'rejected') {
+            return redirect()
+                ->route('employer.jobs.index')
+                ->with('error', 'Tin tuyển dụng đã bị từ chối nên chỉ có thể xem, không thể chỉnh sửa.');
+        }
+
         return view('employer.jobs.edit', [
             'company' => $company,
             'job' => $job,
@@ -179,6 +186,12 @@ class EmployerJobController extends Controller
             return redirect()
                 ->route('employer.jobs.index')
                 ->with('error', 'Tin tuyển dụng đã bị khóa vĩnh viễn và không thể cập nhật.');
+        }
+
+        if ($job->status === 'rejected') {
+            return redirect()
+                ->route('employer.jobs.index')
+                ->with('error', 'Tin tuyển dụng đã bị từ chối nên không thể chỉnh sửa hoặc gửi duyệt lại.');
         }
 
         $actionType = $request->input('action_type', 'submit');
@@ -212,9 +225,19 @@ class EmployerJobController extends Controller
         $company = $this->requireEmployerCompany();
         $this->authorizeJobOwner($job, $company);
 
+        $moderationLogs = AuditLog::where('target_type', 'job')
+            ->where('target_id', $job->id)
+            ->whereIn('action', ['approve_job', 'reject_job', 'request_revision_job', 'ban_job'])
+            ->whereNotNull('reason')
+            ->where('reason', '!=', '')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
         return view('employer.jobs.preview', [
             'company' => $company,
             'job' => $job,
+            'moderationLogs' => $moderationLogs,
         ]);
     }
 
@@ -227,7 +250,7 @@ class EmployerJobController extends Controller
         $company = $this->requireEmployerCompany();
         $this->authorizeJobOwner($job, $company);
 
-        if (! in_array($job->status, ['draft', 'needs_revision', 'rejected'], true)) {
+        if (! in_array($job->status, ['draft', 'needs_revision'], true)) {
             return redirect()
                 ->route('employer.jobs.index')
                 ->with('error', 'Trạng thái hiện tại của tin tuyển dụng không thể gửi duyệt lại.');

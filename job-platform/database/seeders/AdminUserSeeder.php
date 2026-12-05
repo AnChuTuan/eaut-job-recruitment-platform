@@ -156,7 +156,7 @@ class AdminUserSeeder extends Seeder
             [
                 'company_id' => $company2->id,
                 'title' => 'Chuyên viên Điều phối Vận tải Logistics',
-                'category' => 'Logistics & Vận chuyển',
+                'category' => 'Logistics, Xuất nhập khẩu & Chuỗi cung ứng',
                 'job_level' => 'Junior',
                 'employment_type' => 'Full-time',
                 'quantity' => 4,
@@ -173,7 +173,7 @@ class AdminUserSeeder extends Seeder
             [
                 'company_id' => $company3->id,
                 'title' => 'Chuyên viên Digital Marketing & SEO (Chờ duyệt)',
-                'category' => 'Marketing & Truyền thông',
+                'category' => 'Marketing, Truyền thông',
                 'job_level' => 'Junior',
                 'employment_type' => 'Full-time',
                 'quantity' => 2,
@@ -207,7 +207,7 @@ class AdminUserSeeder extends Seeder
             [
                 'company_id' => $company2->id,
                 'title' => 'Nhân viên Kế toán nội bộ & Thuế',
-                'category' => 'Tài chính & Kế toán',
+                'category' => 'Tài chính, Kế toán & Ngân hàng',
                 'job_level' => 'Junior',
                 'employment_type' => 'Full-time',
                 'quantity' => 1,

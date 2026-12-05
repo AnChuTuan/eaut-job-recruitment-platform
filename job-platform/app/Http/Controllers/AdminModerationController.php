@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Job;
+use App\Models\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -285,6 +286,53 @@ class AdminModerationController extends Controller
                 'action' => $auditAction,
                 'reason' => $reason,
             ]);
+
+            $lockedJob->loadMissing('company');
+            $employerUserId = $lockedJob->company?->user_id;
+
+            if ($employerUserId) {
+                [$notifTitle, $notifMessage] = $this->buildModerationNotification($lockedJob->title, $auditAction, $reason);
+
+                Notification::create([
+                    'user_id' => $employerUserId,
+                    'title' => $notifTitle,
+                    'message' => $notifMessage,
+                    'is_read' => false,
+                ]);
+            }
         });
+    }
+
+    /**
+     * Build a clear Vietnamese notification title and message for the employer.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function buildModerationNotification(string $jobTitle, string $auditAction, ?string $reason): array
+    {
+        $noteSuffix = $reason !== null && $reason !== '' ? " Ghi chú từ Quản trị viên: {$reason}" : '';
+
+        return match ($auditAction) {
+            'approve_job' => [
+                'Tin tuyển dụng đã được duyệt',
+                "Tin tuyển dụng \"{$jobTitle}\" của bạn đã được Quản trị viên phê duyệt và hiển thị công khai trên hệ thống.{$noteSuffix}",
+            ],
+            'reject_job' => [
+                'Tin tuyển dụng bị từ chối',
+                "Tin tuyển dụng \"{$jobTitle}\" của bạn chưa được phê duyệt.{$noteSuffix}",
+            ],
+            'request_revision_job' => [
+                'Tin tuyển dụng cần chỉnh sửa',
+                "Quản trị viên yêu cầu chỉnh sửa tin tuyển dụng \"{$jobTitle}\" trước khi phê duyệt.{$noteSuffix}",
+            ],
+            'ban_job' => [
+                'Tin tuyển dụng đã bị khóa',
+                "Tin tuyển dụng \"{$jobTitle}\" của bạn đã bị Quản trị viên khóa vĩnh viễn do vi phạm chính sách.{$noteSuffix}",
+            ],
+            default => [
+                'Cập nhật trạng thái tin tuyển dụng',
+                "Tin tuyển dụng \"{$jobTitle}\" đã được Quản trị viên cập nhật trạng thái.{$noteSuffix}",
+            ],
+        };
     }
 }

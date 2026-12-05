@@ -139,14 +139,14 @@
                                                     Xem trước
                                                 </a>
 
-                                                @if ($job->status !== 'banned')
+                                                @if (! in_array($job->status, ['banned', 'rejected'], true))
                                                     <a href="{{ route('employer.jobs.edit', $job) }}"
                                                         class="px-3 py-1.5 rounded-full text-xs font-bold bg-white/80 border border-[#2A81CB]/20 text-[#142B47] hover:bg-[#E6F0FA] transition">
                                                         Sửa
                                                     </a>
                                                 @endif
 
-                                                @if (in_array($job->status, ['draft', 'needs_revision', 'rejected'], true))
+                                                @if (in_array($job->status, ['draft', 'needs_revision'], true))
                                                     <form method="POST" action="{{ route('employer.jobs.submit', $job) }}" class="inline">
                                                         @csrf
                                                         @method('PATCH')

@@ -75,8 +75,13 @@
                                                 <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                                             </svg>
                                         </span>
-                                        <input type="text" name="location" placeholder="Hà Nội, TP.HCM..."
+                                        <input type="text" name="location" list="landing-location-list" placeholder="Chọn tỉnh / thành phố..."
                                                class="hyper-input !pl-9 sm:!rounded-full text-sm">
+                                        <datalist id="landing-location-list">
+                                            @foreach(config('job_options.locations', []) as $locOption)
+                                                <option value="{{ $locOption }}">
+                                            @endforeach
+                                        </datalist>
                                     </div>
                                     <div class="sm:col-span-3">
                                         <button type="submit" class="btn-hyper-primary w-full text-sm">
@@ -90,7 +95,7 @@
                             <div class="flex flex-wrap items-center gap-2 text-xs">
                                 <span class="font-bold text-[#142B47]/75">Gợi ý nhanh:</span>
                                 <a href="{{ route('jobs.index', ['category' => 'Công nghệ thông tin']) }}" class="hyper-tag hover:bg-[#2A81CB] hover:text-white transition">Công nghệ thông tin</a>
-                                <a href="{{ route('jobs.index', ['category' => 'Marketing']) }}" class="hyper-tag hover:bg-[#2A81CB] hover:text-white transition">Marketing</a>
+                                <a href="{{ route('jobs.index', ['category' => 'Marketing, Truyền thông']) }}" class="hyper-tag hover:bg-[#2A81CB] hover:text-white transition">Marketing, Truyền thông</a>
                                 <a href="{{ route('jobs.index', ['location' => 'Hà Nội']) }}" class="hyper-tag hover:bg-[#2A81CB] hover:text-white transition">Hà Nội</a>
                                 <a href="{{ route('jobs.index', ['location' => 'TP. Hồ Chí Minh']) }}" class="hyper-tag hover:bg-[#2A81CB] hover:text-white transition">TP. Hồ Chí Minh</a>
                                 <a href="{{ route('jobs.index', ['employment_type' => 'Remote']) }}" class="hyper-tag hover:bg-[#2A81CB] hover:text-white transition">Làm từ xa</a>

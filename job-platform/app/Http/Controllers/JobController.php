@@ -108,16 +108,22 @@ class JobController extends Controller
 
         $jobs = $query->paginate(9)->withQueryString();
 
-        // Gộp lấy categories & locations của các job đang hoạt động trong 1 query duy nhất
+        // Gộp danh mục chuẩn (18 ngành nghề, 34 tỉnh/thành phố mới) với dữ liệu thực tế trong DB
         $filterMeta = Job::active()
             ->select(['category', 'location'])
             ->distinct()
             ->get();
 
-        $categories = $filterMeta->pluck('category')->filter()->unique()->sort()->values();
-        $locations = $filterMeta->pluck('location')->filter()->unique()->sort()->values();
-        $employmentTypes = ['Full-time', 'Part-time', 'Remote', 'Hybrid', 'Internship'];
-        $jobLevels = ['Intern', 'Fresher', 'Junior', 'Middle', 'Senior', 'Leader', 'Manager'];
+        $categories = collect(config('job_options.categories', []))
+            ->merge($filterMeta->pluck('category')->filter())
+            ->unique()
+            ->values();
+        $locations = collect(config('job_options.locations', []))
+            ->merge($filterMeta->pluck('location')->filter())
+            ->unique()
+            ->values();
+        $employmentTypes = array_keys(config('job_options.employment_types', []));
+        $jobLevels = array_keys(config('job_options.job_levels', []));
 
         $totalActiveJobs = $hasFilters ? Job::active()->count() : $jobs->total();
 

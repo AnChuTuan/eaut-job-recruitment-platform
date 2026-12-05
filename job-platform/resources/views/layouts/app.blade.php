@@ -24,6 +24,14 @@
             $candidateProfile = ($currentUser && $currentUser->isCandidate()) ? $currentUser->candidateProfile : null;
             $unreadCount = $currentUser ? $currentUser->unreadNotifications()->count() : 0;
             $recentNotifications = $currentUser ? $currentUser->notifications()->take(5)->get() : collect();
+            $initialUnreadPopups = $currentUser
+                ? $currentUser->unreadNotifications()->take(10)->get()->map(fn ($item): array => [
+                    'id' => $item->id,
+                    'title' => $item->title,
+                    'message' => $item->message,
+                    'created_at_human' => $item->created_at?->diffForHumans() ?? 'Vừa xong',
+                ])->values()->all()
+                : [];
             $roleLabel = match($currentUser?->role) {
                 'candidate' => 'Ứng viên',
                 'employer' => 'Nhà tuyển dụng',
@@ -255,9 +263,11 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                                 </svg>
                                 @if($unreadCount > 0)
-                                    <span class="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+                                    <span data-notif-badge class="absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
                                         {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                                     </span>
+                                @else
+                                    <span data-notif-badge class="hidden absolute top-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white"></span>
                                 @endif
                             </button>
 
@@ -372,9 +382,11 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
                                         </svg>
                                         @if($unreadCount > 0)
-                                            <span class="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+                                            <span data-notif-badge class="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
                                                 {{ $unreadCount > 9 ? '9+' : $unreadCount }}
                                             </span>
+                                        @else
+                                            <span data-notif-badge class="hidden absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white"></span>
                                         @endif
                                     </button>
 
@@ -739,5 +751,138 @@
             </div>
 
         </div>
+
+        @if($currentUser)
+            <!-- Live Unread Notifications Popup (Hiển thị trên cùng, căn giữa ngang toàn trang) -->
+            <div x-data="{
+                    items: @js($initialUnreadPopups),
+                    dismissed: {},
+                    pollTimer: null,
+                    csrfToken: document.querySelector('meta[name=csrf-token]')?.getAttribute('content') || '',
+                    init() {
+                        this.syncBadges(this.items.length);
+                        this.pollTimer = setInterval(() => {
+                            if (document.visibilityState === 'visible') {
+                                this.fetchUnread();
+                            }
+                        }, 5000);
+                    },
+                    async fetchUnread() {
+                        try {
+                            const res = await fetch('{{ route('notifications.unread') }}', {
+                                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                credentials: 'same-origin'
+                            });
+                            if (!res.ok) return;
+                            const data = await res.json();
+                            const incoming = Array.isArray(data.notifications) ? data.notifications : [];
+                            this.items = incoming.filter(n => !this.dismissed[n.id]);
+                            this.syncBadges(typeof data.unread_count === 'number' ? data.unread_count : this.items.length);
+                        } catch (e) {}
+                    },
+                    async acknowledge(id) {
+                        this.dismissed[id] = true;
+                        this.items = this.items.filter(n => n.id !== id);
+                        this.syncBadges(this.items.length);
+                        try {
+                            const res = await fetch(`{{ url('/notifications') }}/${id}/read`, {
+                                method: 'POST',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': this.csrfToken,
+                                    'X-Requested-With': 'XMLHttpRequest'
+                                },
+                                credentials: 'same-origin'
+                            });
+                            if (res.ok) {
+                                const data = await res.json();
+                                if (typeof data.unread_count === 'number') {
+                                    this.syncBadges(data.unread_count);
+                                }
+                            }
+                        } catch (e) {}
+                    },
+                    async acknowledgeAll() {
+                        this.items.forEach(n => { this.dismissed[n.id] = true; });
+                        this.items = [];
+                        this.syncBadges(0);
+                        try {
+                            await fetch('{{ route('notifications.read-all') }}', {
+                                method: 'POST',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': this.csrfToken,
+                                    'X-Requested-With': 'XMLHttpRequest'
+                                },
+                                credentials: 'same-origin'
+                            });
+                        } catch (e) {}
+                    },
+                    syncBadges(count) {
+                        document.querySelectorAll('[data-notif-badge]').forEach(el => {
+                            if (count > 0) {
+                                el.textContent = count > 9 ? '9+' : String(count);
+                                el.classList.remove('hidden');
+                            } else {
+                                el.textContent = '';
+                                el.classList.add('hidden');
+                            }
+                        });
+                    }
+                 }"
+                 x-show="items.length > 0"
+                 x-cloak
+                 aria-live="polite"
+                 style="position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 9999; width: min(calc(100vw - 2rem), 28rem); pointer-events: none;"
+                 class="space-y-3">
+                <template x-for="item in items.slice(0, 3)" :key="item.id">
+                    <div x-transition:enter="transition ease-out duration-300"
+                         x-transition:enter-start="opacity-0 -translate-y-2 scale-95"
+                         x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                         x-transition:leave="transition ease-in duration-200"
+                         x-transition:leave-start="opacity-100 scale-100"
+                         x-transition:leave-end="opacity-0 scale-95"
+                         style="pointer-events: auto;"
+                         class="glass-surface-strong rounded-[22px] border border-[#2A81CB]/30 shadow-xl p-4 sm:p-5 bg-white/95 backdrop-blur-xl">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <span class="w-9 h-9 rounded-full bg-[#EAF2FA] text-[#2A81CB] flex items-center justify-center shrink-0 mt-0.5">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                    </svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-extrabold text-[#142B47] leading-snug" x-text="item.title"></p>
+                                    <p class="text-xs text-[#142B47]/80 mt-1 leading-relaxed" x-text="item.message"></p>
+                                    <p class="text-[11px] text-[#142B47]/55 mt-1.5 font-medium" x-text="item.created_at_human"></p>
+                                </div>
+                            </div>
+                            <button type="button"
+                                    @click="acknowledge(item.id)"
+                                    aria-label="Đóng thông báo"
+                                    title="Đóng"
+                                    class="w-7 h-7 rounded-full bg-[#EAF2FA]/70 hover:bg-rose-50 text-[#142B47]/70 hover:text-rose-600 flex items-center justify-center shrink-0 transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                        <div class="mt-3.5 pt-3 border-t border-[#142B47]/10 flex items-center justify-end gap-2">
+                            <button type="button"
+                                    x-show="items.length > 1"
+                                    @click="acknowledgeAll()"
+                                    class="px-3 py-1.5 rounded-full text-xs font-bold text-[#142B47]/70 hover:text-[#2A81CB] hover:bg-[#EAF2FA]/60 transition">
+                                Đã biết tất cả
+                            </button>
+                            <button type="button"
+                                    @click="acknowledge(item.id)"
+                                    class="px-4 py-1.5 rounded-full text-xs font-bold text-white bg-[#2A81CB] hover:bg-[#1E6CAD] shadow-sm transition">
+                                Đã biết
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        @endif
     </body>
 </html>

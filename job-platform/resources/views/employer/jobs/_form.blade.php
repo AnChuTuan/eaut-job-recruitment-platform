@@ -47,31 +47,42 @@
                 <label for="category" class="block text-xs font-extrabold uppercase tracking-wider text-[#142B47] mb-1.5">
                     Ngành nghề <span class="text-rose-500">*</span>
                 </label>
-                <input type="text" id="category" name="category"
-                    value="{{ old('category', $job->category) }}"
-                    maxlength="100" required list="antdd-category-list"
-                    placeholder="VD: Công nghệ thông tin"
-                    class="hyper-input">
-                <datalist id="antdd-category-list">
-                    <option value="Công nghệ thông tin">
-                    <option value="Kinh doanh / Bán hàng">
-                    <option value="Marketing / Truyền thông">
-                    <option value="Kế toán / Tài chính">
-                    <option value="Nhân sự / Hành chính">
-                    <option value="Thiết kế / Sáng tạo">
-                    <option value="Kỹ thuật / Cơ khí">
-                </datalist>
+                @php
+                    $categoryOptions = config('job_options.categories', []);
+                    $selectedCategory = old('category', $job->category);
+                @endphp
+                <select id="category" name="category" required class="hyper-select">
+                    <option value="">-- Chọn ngành nghề --</option>
+                    @foreach ($categoryOptions as $catOption)
+                        <option value="{{ $catOption }}" @selected($selectedCategory === $catOption)>
+                            {{ $catOption }}
+                        </option>
+                    @endforeach
+                    @if ($selectedCategory && ! in_array($selectedCategory, $categoryOptions, true))
+                        <option value="{{ $selectedCategory }}" selected>{{ $selectedCategory }}</option>
+                    @endif
+                </select>
             </div>
 
             <div>
                 <label for="location" class="block text-xs font-extrabold uppercase tracking-wider text-[#142B47] mb-1.5">
                     Địa điểm làm việc <span class="text-rose-500">*</span>
                 </label>
-                <input type="text" id="location" name="location"
-                    value="{{ old('location', $job->location) }}"
-                    maxlength="150" required
-                    placeholder="VD: Hà Nội / TP. Hồ Chí Minh / Remote"
-                    class="hyper-input">
+                @php
+                    $locationOptions = config('job_options.locations', []);
+                    $selectedLocation = old('location', $job->location);
+                @endphp
+                <select id="location" name="location" required class="hyper-select">
+                    <option value="">-- Chọn tỉnh / thành phố --</option>
+                    @foreach ($locationOptions as $locOption)
+                        <option value="{{ $locOption }}" @selected($selectedLocation === $locOption)>
+                            {{ $locOption }}
+                        </option>
+                    @endforeach
+                    @if ($selectedLocation && ! in_array($selectedLocation, $locationOptions, true))
+                        <option value="{{ $selectedLocation }}" selected>{{ $selectedLocation }}</option>
+                    @endif
+                </select>
             </div>
 
             <div>
@@ -79,15 +90,7 @@
                     Cấp bậc
                 </label>
                 @php
-                    $jobLevelOptions = [
-                        'Intern' => 'Thực tập sinh (Intern)',
-                        'Fresher' => 'Fresher',
-                        'Junior' => 'Junior',
-                        'Middle' => 'Middle',
-                        'Senior' => 'Senior',
-                        'Leader' => 'Trưởng nhóm (Leader)',
-                        'Manager' => 'Quản lý (Manager)',
-                    ];
+                    $jobLevelOptions = config('job_options.job_levels', []);
                     $selectedJobLevel = old('job_level', $job->job_level);
                 @endphp
                 <select id="job_level" name="job_level" class="hyper-select">
@@ -108,13 +111,7 @@
                     Hình thức làm việc
                 </label>
                 @php
-                    $employmentTypeOptions = [
-                        'Full-time' => 'Toàn thời gian (Full-time)',
-                        'Part-time' => 'Bán thời gian (Part-time)',
-                        'Remote' => 'Làm việc từ xa (Remote)',
-                        'Hybrid' => 'Linh hoạt (Hybrid)',
-                        'Internship' => 'Thực tập (Internship)',
-                    ];
+                    $employmentTypeOptions = config('job_options.employment_types', []);
                     $selectedEmploymentType = old('employment_type', $job->employment_type);
                 @endphp
                 <select id="employment_type" name="employment_type" class="hyper-select">
