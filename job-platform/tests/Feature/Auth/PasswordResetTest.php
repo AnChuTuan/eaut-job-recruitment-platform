@@ -27,7 +27,7 @@ class PasswordResetTest extends TestCase
 
         $this->post('/forgot-password', ['email' => $user->email]);
 
-        Notification::assertSentTo($user, ResetPassword::class);
+        Notification::assertSentTo($user, ResetPassword::class, fn (ResetPassword $notification): bool => in_array('mail', $notification->via($user), true));
     }
 
     public function test_reset_password_screen_can_be_rendered(): void

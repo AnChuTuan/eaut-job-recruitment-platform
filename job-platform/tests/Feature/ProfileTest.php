@@ -21,6 +21,17 @@ class ProfileTest extends TestCase
         $response->assertOk();
     }
 
+    public function test_account_deletion_confirmation_is_inline_without_modal_overlay(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/profile')
+            ->assertOk()
+            ->assertSee('confirmingDeletion', false)
+            ->assertSee('Nhập mật khẩu để xác nhận xóa tài khoản vĩnh viễn.')
+            ->assertDontSee('confirm-user-deletion');
+    }
+
     public function test_profile_information_can_be_updated(): void
     {
         $user = User::factory()->create();

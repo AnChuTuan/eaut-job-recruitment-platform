@@ -1,0 +1,660 @@
+/* ==========================================================================
+   XIAOMI HYPEROS — LIQUID GLASS / FROSTED ACRYLIC DESIGN SYSTEM
+   CVMOI / ANTDD Job Recruitment Platform
+   ========================================================================== */
+
+:root {
+    /* 1. Core Color Palette */
+    --color-primary: #2A81CB;
+    --color-primary-hover: #1F6BB0;
+    --color-navy: #142B47;
+    --color-navy-muted: rgba(20, 43, 71, 0.84);
+    --color-navy-subtle: rgba(20, 43, 71, 0.70);
+    --color-pastel: #EAF2FA;
+    --color-accent: #E1EEFA;
+    --color-accent-soft: #E6F0FA;
+    --color-white: #FFFFFF;
+    --color-canvas: #F7FAFC;
+
+    /* 2. HyperOS Liquid Glass Surfaces */
+    --glass-nav-bg: rgba(255, 255, 255, 0.78);
+    --glass-nav-blur: blur(24px) saturate(180%);
+    --glass-card-bg: rgba(255, 255, 255, 0.68);
+    --glass-card-blur: blur(16px) saturate(150%);
+    --glass-inner-bg: rgba(234, 242, 250, 0.55); /* No nested blur for 60fps */
+    --glass-input-bg: rgba(247, 250, 252, 0.78);
+
+    /* 3. Specular Rim Light & Elevation Shadows */
+    --glass-border-rim: rgba(255, 255, 255, 0.92);
+    --glass-border-tint: rgba(42, 129, 203, 0.15);
+    --glass-shadow:
+        0 10px 30px -5px rgba(20, 43, 71, 0.06),
+        0 4px 12px -2px rgba(42, 129, 203, 0.04);
+    --glass-shadow-hover:
+        0 18px 38px -8px rgba(20, 43, 71, 0.1),
+        0 6px 16px -3px rgba(42, 129, 203, 0.1);
+
+    /* 4. Squircle & Pill Radii */
+    --radius-squircle: 24px;
+    --radius-widget: 16px;
+    --radius-pill: 9999px;
+
+    /* 5. Spring Physics */
+    --spring-ease: cubic-bezier(0.2, 0.85, 0.25, 1);
+    --spring-transition: all 0.3s cubic-bezier(0.2, 0.85, 0.25, 1);
+
+    /* 6. Adaptive Shell Dimensions */
+    --rail-width: 84px;
+    --sidebar-width: 260px;
+    --shell-gap: 16px;
+    --content-max-width: 1440px;
+}
+
+/* ==========================================================================
+   BASE & AMBIENT MESH BACKGROUND
+   ========================================================================== */
+
+html {
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body.hyperos-body {
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: var(--color-navy);
+    background-color: var(--color-canvas);
+    background-image:
+        radial-gradient(circle at 12% 14%, rgba(234, 242, 250, 0.98) 0%, rgba(234, 242, 250, 0) 46%),
+        radial-gradient(circle at 86% 18%, rgba(225, 238, 250, 0.95) 0%, rgba(225, 238, 250, 0) 44%),
+        radial-gradient(circle at 75% 84%, rgba(234, 242, 250, 0.9) 0%, rgba(234, 242, 250, 0) 48%),
+        radial-gradient(circle at 22% 88%, rgba(42, 129, 203, 0.08) 0%, rgba(42, 129, 203, 0) 42%);
+    background-attachment: fixed;
+    min-height: 100vh;
+}
+
+/* Ensure crisp #142B47 contrast on glass surfaces */
+.hyperos-body h1,
+.hyperos-body h2,
+.hyperos-body h3,
+.hyperos-body h4,
+.hyperos-body h5,
+.hyperos-body h6 {
+    color: var(--color-navy);
+    letter-spacing: -0.015em;
+}
+
+/* Accessible keyboard focus & skip-to-content link */
+.hyperos-body a:focus-visible,
+.hyperos-body button:focus-visible,
+.hyperos-body input:focus-visible,
+.hyperos-body select:focus-visible,
+.hyperos-body textarea:focus-visible {
+    outline: 3px solid rgba(42, 129, 203, 0.55);
+    outline-offset: 2px;
+}
+
+.skip-to-content {
+    position: absolute;
+    left: -9999px;
+    top: 12px;
+    z-index: 100;
+    padding: 0.65rem 1.15rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-navy);
+    color: var(--color-white);
+    font-size: 0.875rem;
+    font-weight: 700;
+    box-shadow: var(--glass-shadow-hover);
+}
+
+.skip-to-content:focus {
+    left: 16px;
+}
+
+/* Adaptive Brand Logo (Full logo on desktop, compact mark on 84px tablet rail) */
+.brand-logo-mark {
+    display: none;
+}
+.brand-logo-full {
+    display: block;
+}
+
+/* ==========================================================================
+   GLASS SURFACES & SPECULAR RIM LIGHT
+   ========================================================================== */
+
+.glass-nav,
+.glass-surface-strong {
+    background: var(--glass-nav-bg);
+    -webkit-backdrop-filter: var(--glass-nav-blur);
+    backdrop-filter: var(--glass-nav-blur);
+    border: 1px solid var(--glass-border-rim);
+    box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--glass-border-tint);
+}
+
+.glass-card {
+    background: var(--glass-card-bg);
+    -webkit-backdrop-filter: var(--glass-card-blur);
+    backdrop-filter: var(--glass-card-blur);
+    border: 1px solid var(--glass-border-rim);
+    border-radius: var(--radius-squircle);
+    box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--glass-border-tint);
+    transition: var(--spring-transition);
+}
+
+.glass-card-interactive:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--glass-shadow-hover), inset 0 0 0 1px rgba(42, 129, 203, 0.28);
+    border-color: rgba(255, 255, 255, 0.98);
+}
+
+.glass-card-interactive:active {
+    transform: scale(0.98);
+}
+
+/* Nested Inner Acrylic (No extra backdrop-filter for 60fps) */
+.glass-inner {
+    background: var(--glass-inner-bg);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    border-radius: var(--radius-widget);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.glass-banner {
+    background: linear-gradient(135deg, rgba(234, 242, 250, 0.85) 0%, rgba(255, 255, 255, 0.78) 60%, rgba(225, 238, 250, 0.82) 100%);
+    -webkit-backdrop-filter: var(--glass-nav-blur);
+    backdrop-filter: var(--glass-nav-blur);
+    border: 1px solid var(--glass-border-rim);
+    border-radius: var(--radius-squircle);
+    box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--glass-border-tint);
+}
+
+/* ==========================================================================
+   SQUIRCLE CONTROLS, PILL BUTTONS & INPUTS
+   ========================================================================== */
+
+.btn-hyper-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.375rem;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(135deg, #2A81CB 0%, #1F6BB0 100%);
+    color: var(--color-white);
+    font-weight: 700;
+    font-size: 0.875rem;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 8px 20px -4px rgba(42, 129, 203, 0.36);
+    transition: var(--spring-transition);
+    cursor: pointer;
+}
+
+.btn-hyper-primary:hover {
+    transform: translateY(-2px);
+    background: linear-gradient(135deg, #2F8AD8 0%, #195D9E 100%);
+    box-shadow: 0 12px 24px -4px rgba(42, 129, 203, 0.44);
+}
+
+.btn-hyper-primary:active {
+    transform: scale(0.98);
+}
+
+.btn-hyper-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-pill);
+    background: var(--color-accent);
+    color: var(--color-navy);
+    font-weight: 600;
+    font-size: 0.875rem;
+    border: 1px solid rgba(42, 129, 203, 0.18);
+    box-shadow: 0 4px 12px -2px rgba(20, 43, 71, 0.05);
+    transition: var(--spring-transition);
+    cursor: pointer;
+}
+
+.btn-hyper-secondary:hover {
+    transform: translateY(-2px);
+    background: var(--color-primary);
+    color: var(--color-white);
+    border-color: transparent;
+}
+
+.btn-hyper-secondary:active {
+    transform: scale(0.98);
+}
+
+.btn-hyper-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.65);
+    color: var(--color-navy);
+    font-weight: 600;
+    font-size: 0.875rem;
+    border: 1px solid rgba(20, 43, 71, 0.1);
+    transition: var(--spring-transition);
+    cursor: pointer;
+}
+
+.btn-hyper-ghost:hover {
+    background: var(--color-accent-soft);
+    color: var(--color-primary);
+    border-color: rgba(42, 129, 203, 0.25);
+}
+
+.btn-hyper-ghost:active {
+    transform: scale(0.98);
+}
+
+.hyper-input,
+.hyper-select,
+.hyper-textarea {
+    width: 100%;
+    background-color: var(--glass-input-bg);
+    color: var(--color-navy);
+    border: 1px solid rgba(42, 129, 203, 0.18);
+    border-radius: var(--radius-widget);
+    padding: 0.6875rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: var(--spring-transition);
+    box-shadow: inset 0 1px 2px rgba(20, 43, 71, 0.03);
+}
+
+.hyper-input,
+.hyper-select {
+    min-height: 44px;
+}
+
+.hyper-input:focus,
+.hyper-select:focus,
+.hyper-textarea:focus {
+    outline: none;
+    background-color: rgba(255, 255, 255, 0.96);
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(42, 129, 203, 0.18);
+}
+
+.hyper-search-pill {
+    background: var(--glass-nav-bg);
+    -webkit-backdrop-filter: var(--glass-nav-blur);
+    backdrop-filter: var(--glass-nav-blur);
+    border: 1px solid var(--glass-border-rim);
+    border-radius: var(--radius-squircle);
+    box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--glass-border-tint);
+}
+
+.hyper-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-accent);
+    color: var(--color-navy);
+    font-size: 0.75rem;
+    font-weight: 600;
+    border: 1px solid rgba(42, 129, 203, 0.14);
+}
+
+.hyper-tag-primary {
+    background-color: var(--color-accent-soft);
+    color: var(--color-primary);
+    border-color: rgba(42, 129, 203, 0.24);
+}
+
+/* ==========================================================================
+   3-DEVICE ADAPTIVE SHELL ARCHITECTURE
+   1. Mobile (< 768px): Floating Top Bar + Floating Glass Bottom Bar (16px)
+   2. Pad / Tablet (768px - 1199px): Compact Glass Rail (84px) + 2-Col Bento
+   3. Desktop (>= 1200px): Full Glass Sidebar (260px) + Max 1440px Workspace
+   ========================================================================== */
+
+.hyperos-shell {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.hyperos-sidebar {
+    display: none;
+}
+
+.hyperos-mobile-topbar {
+    position: sticky;
+    top: 12px;
+    z-index: 60;
+    margin: 12px 16px 0;
+    border-radius: var(--radius-pill);
+    padding: 0.5rem 0.875rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.hyperos-mobile-dock {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 45;
+    border-radius: var(--radius-squircle);
+    padding: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 0.25rem;
+}
+
+.hyperos-dock-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    min-height: 46px;
+    padding: 0.35rem 0.5rem;
+    border-radius: var(--radius-widget);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--color-navy);
+    transition: var(--spring-transition);
+    flex: 1 1 0%;
+    text-align: center;
+}
+
+.hyperos-dock-item.is-active {
+    background: var(--color-primary);
+    color: var(--color-white);
+    box-shadow: 0 6px 16px -4px rgba(42, 129, 203, 0.45);
+}
+
+.hyperos-workspace {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    width: 100%;
+    padding-bottom: 104px; /* Clearance for Floating Glass Bottom Bar */
+}
+
+.hyperos-container {
+    width: 100%;
+    max-width: var(--content-max-width);
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+}
+
+/* Bento Grid defaults to 1 column on Mobile */
+.hyperos-bento-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+/* Touch targets on mobile */
+@media (max-width: 767px) {
+    .hyperos-body button,
+    .hyperos-body a.btn-hyper-primary,
+    .hyperos-body a.btn-hyper-secondary,
+    .hyperos-body a.btn-hyper-ghost {
+        min-height: 44px;
+    }
+}
+
+/* ==========================================================================
+   TABLET / PAD (768px – 1199px): Compact 84px Glass Navigation Rail
+   ========================================================================== */
+
+@media (min-width: 768px) and (max-width: 1199px) {
+    .hyperos-mobile-topbar,
+    .hyperos-mobile-dock {
+        display: none !important;
+    }
+
+    .hyperos-sidebar {
+        position: fixed;
+        top: 16px;
+        bottom: 16px;
+        left: 16px;
+        width: var(--rail-width);
+        z-index: 40;
+        border-radius: var(--radius-squircle);
+        padding: 0.875rem 0.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        overflow-y: auto;
+    }
+
+    .hyperos-sidebar .sidebar-brand-text,
+    .hyperos-sidebar .sidebar-section-label,
+    .hyperos-sidebar .sidebar-user-meta,
+    .hyperos-sidebar .sidebar-nav-badge {
+        display: none;
+    }
+
+    .hyperos-sidebar .sidebar-brand-wrap {
+        justify-content: center;
+        padding: 0.25rem;
+    }
+
+    .hyperos-sidebar .brand-logo-mark {
+        display: block;
+    }
+
+    .hyperos-sidebar .brand-logo-full {
+        display: none;
+    }
+
+    .hyperos-sidebar .sidebar-nav-link {
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        gap: 0.25rem;
+        padding: 0.55rem 0.25rem;
+        width: 68px;
+        min-height: 56px;
+        border-radius: var(--radius-widget);
+    }
+
+    .hyperos-sidebar .sidebar-nav-label {
+        font-size: 0.625rem;
+        line-height: 1.15;
+        font-weight: 600;
+        display: block;
+        max-width: 64px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .hyperos-sidebar .sidebar-user-card {
+        padding: 0.45rem;
+        justify-content: center;
+        border-radius: var(--radius-widget);
+    }
+
+    .hyperos-workspace {
+        margin-left: calc(var(--rail-width) + 28px);
+        width: calc(100% - var(--rail-width) - 28px);
+        padding-bottom: 2rem;
+    }
+
+    .hyperos-container {
+        padding-left: 1.25rem;
+        padding-right: 1.5rem;
+    }
+
+    .hyperos-bento-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1.25rem;
+    }
+}
+
+/* ==========================================================================
+   DESKTOP / WINDOW (>= 1200px): Full 260px Glass Sidebar + 1440px Canvas
+   ========================================================================== */
+
+@media (min-width: 1200px) {
+    .hyperos-mobile-topbar,
+    .hyperos-mobile-dock {
+        display: none !important;
+    }
+
+    .hyperos-sidebar {
+        position: fixed;
+        top: 16px;
+        bottom: 16px;
+        left: 16px;
+        width: var(--sidebar-width);
+        z-index: 40;
+        border-radius: var(--radius-squircle);
+        padding: 1.25rem 1rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        overflow-y: auto;
+    }
+
+    .hyperos-sidebar .sidebar-nav-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 0.95rem;
+        border-radius: var(--radius-pill);
+        font-size: 0.875rem;
+        font-weight: 600;
+        min-height: 44px;
+    }
+
+    .hyperos-workspace {
+        margin-left: calc(var(--sidebar-width) + 28px);
+        width: calc(100% - var(--sidebar-width) - 28px);
+        padding-bottom: 2.5rem;
+    }
+
+    .hyperos-container {
+        padding-left: 1.5rem;
+        padding-right: 2rem;
+    }
+
+    .hyperos-bento-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.375rem;
+    }
+
+    .hyperos-search-pill {
+        border-radius: var(--radius-pill);
+    }
+}
+
+/* Sidebar link interactive states */
+.sidebar-nav-link {
+    display: flex;
+    color: var(--color-navy);
+    transition: var(--spring-transition);
+}
+
+.sidebar-nav-link:hover {
+    background-color: var(--color-accent-soft);
+    color: var(--color-primary);
+    transform: translateX(2px);
+}
+
+.sidebar-nav-link.is-active {
+    background: linear-gradient(135deg, #2A81CB 0%, #1F6BB0 100%);
+    color: var(--color-white);
+    box-shadow: 0 8px 20px -6px rgba(42, 129, 203, 0.45);
+}
+
+.sidebar-nav-link.is-active:hover {
+    color: var(--color-white);
+}
+
+/* ==========================================================================
+   GLASS TABLES & PAGINATION OVERRIDES
+   ========================================================================== */
+
+.hyperos-table-wrap {
+    background: var(--glass-card-bg);
+    -webkit-backdrop-filter: var(--glass-card-blur);
+    backdrop-filter: var(--glass-card-blur);
+    border: 1px solid var(--glass-border-rim);
+    border-radius: var(--radius-squircle);
+    box-shadow: var(--glass-shadow), inset 0 0 0 1px var(--glass-border-tint);
+    overflow: hidden;
+}
+
+.hyperos-table thead {
+    background: var(--glass-inner-bg);
+    color: var(--color-navy);
+}
+
+.hyperos-table tbody tr {
+    transition: background-color 0.2s var(--spring-ease);
+}
+
+.hyperos-table tbody tr:hover {
+    background-color: rgba(230, 240, 250, 0.52);
+}
+
+/* Custom subtle scrollbars for glass rails */
+.hyperos-sidebar::-webkit-scrollbar {
+    width: 4px;
+}
+.hyperos-sidebar::-webkit-scrollbar-thumb {
+    background: rgba(42, 129, 203, 0.22);
+    border-radius: 9999px;
+}
+
+/* Modal Backdrop */
+.hyperos-modal-backdrop {
+    background: rgba(20, 43, 71, 0.36);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+}
+
+/* Scale-up animation */
+@keyframes hyperosScaleIn {
+    from {
+        opacity: 0;
+        transform: scale(0.96) translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.animate-hyperos-in {
+    animation: hyperosScaleIn 0.28s var(--spring-ease) forwards;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}

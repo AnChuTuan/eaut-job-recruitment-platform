@@ -50,6 +50,23 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $user = Auth::user();
+        if ($user && ($user->isSuspended() || $user->isBanned())) {
+            Auth::logout();
+            if ($this->hasSession()) {
+                $this->session()->invalidate();
+                $this->session()->regenerateToken();
+            }
+
+            $message = $user->isBanned()
+                ? 'Tài khoản của bạn đã bị cấm vĩnh viễn.'
+                : 'Tài khoản của bạn đang bị tạm khóa.';
+
+            throw ValidationException::withMessages([
+                'email' => $message,
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 
