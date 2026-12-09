@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 class CandidateProfile extends Model
 {
@@ -56,6 +57,31 @@ class CandidateProfile extends Model
     public function defaultCv(): HasOne
     {
         return $this->hasOne(Cv::class, 'candidate_profile_id')->where('is_default', true);
+    }
+
+    /**
+     * Get the public avatar URL only if the file exists on the public disk, with cache busting.
+     */
+    public function getAvatarFullUrlAttribute(): ?string
+    {
+        $url = $this->avatar_url;
+        if (empty($url)) {
+            return null;
+        }
+
+        if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
+            return $url;
+        }
+
+        $clean = ltrim((string) preg_replace('#^/?storage/#', '', $url), '/');
+        if ($clean === '' || ! Storage::disk('public')->exists($clean)) {
+            return null;
+        }
+
+        $assetUrl = asset('storage/'.$clean);
+        $version = $this->updated_at?->timestamp;
+
+        return $version ? "{$assetUrl}?v={$version}" : $assetUrl;
     }
 
     /**

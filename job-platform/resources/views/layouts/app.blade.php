@@ -22,6 +22,7 @@
         @php
             $currentUser = Auth::user();
             $candidateProfile = ($currentUser && $currentUser->isCandidate()) ? $currentUser->candidateProfile : null;
+            $candidateAvatarUrl = $candidateProfile?->avatar_full_url;
             $unreadCount = $currentUser ? $currentUser->unreadNotifications()->count() : 0;
             $recentNotifications = $currentUser ? $currentUser->notifications()->take(5)->get() : collect();
             $roleLabel = match($currentUser?->role) {
@@ -211,8 +212,8 @@
                         <div class="glass-inner sidebar-user-card p-3 space-y-3">
                             <div class="flex items-center gap-2.5">
                                 <div class="w-10 h-10 rounded-full bg-[#EAF2FA] text-[#2A81CB] font-bold flex items-center justify-center border-2 border-white shadow-sm shrink-0 overflow-hidden">
-                                    @if($candidateProfile && $candidateProfile->avatar_url)
-                                        <img src="{{ asset($candidateProfile->avatar_url) }}" alt="{{ $currentUser->name }}" class="w-full h-full object-cover">
+                                    @if($candidateAvatarUrl)
+                                        <img src="{{ $candidateAvatarUrl }}" alt="{{ $currentUser->name }}" class="w-full h-full object-cover">
                                     @else
                                         {{ mb_strtoupper(mb_substr($currentUser->name, 0, 1, 'UTF-8'), 'UTF-8') }}
                                     @endif
@@ -330,8 +331,8 @@
 
                         <button @click="mobileDrawerOpen = !mobileDrawerOpen" type="button" aria-label="Menu tài khoản"
                                 class="w-11 h-11 rounded-full bg-[#EAF2FA] text-[#2A81CB] font-bold flex items-center justify-center border border-white shadow-sm overflow-hidden">
-                            @if($candidateProfile && $candidateProfile->avatar_url)
-                                <img src="{{ asset($candidateProfile->avatar_url) }}" alt="{{ $currentUser->name }}" class="w-full h-full object-cover">
+                            @if($candidateAvatarUrl)
+                                <img src="{{ $candidateAvatarUrl }}" alt="{{ $currentUser->name }}" class="w-full h-full object-cover">
                             @else
                                 {{ mb_strtoupper(mb_substr($currentUser->name, 0, 1, 'UTF-8'), 'UTF-8') }}
                             @endif
@@ -475,8 +476,8 @@
                                     <button @click="open = !open" type="button"
                                             class="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-[#EAF2FA]/75 hover:bg-[#E1EEFA] border border-white transition">
                                         <div class="w-8 h-8 rounded-full bg-white text-[#2A81CB] font-bold text-xs flex items-center justify-center overflow-hidden shadow-sm">
-                                            @if($candidateProfile && $candidateProfile->avatar_url)
-                                                <img src="{{ asset($candidateProfile->avatar_url) }}" alt="{{ $currentUser->name }}" class="w-full h-full object-cover">
+                                            @if($candidateAvatarUrl)
+                                                <img src="{{ $candidateAvatarUrl }}" alt="{{ $currentUser->name }}" class="w-full h-full object-cover">
                                             @else
                                                 {{ mb_strtoupper(mb_substr($currentUser->name, 0, 1, 'UTF-8'), 'UTF-8') }}
                                             @endif

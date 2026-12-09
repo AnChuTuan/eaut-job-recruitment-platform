@@ -119,8 +119,9 @@
                 <div class="flex flex-col sm:flex-row items-center gap-6 pb-6 border-b border-white/70">
                     <div class="relative group">
                         <div class="w-24 h-24 rounded-[20px] bg-[#EAF2FA] text-[#2A81CB] font-extrabold text-3xl flex items-center justify-center border-2 border-white overflow-hidden shadow-sm" id="avatarPreviewContainer">
-                            @if($profile->avatar_url)
-                                <img src="{{ asset($profile->avatar_url) }}" id="avatarPreview" alt="{{ $user->name }}" class="w-full h-full object-cover">
+                            @php $avatarFullUrl = $profile->avatar_full_url; @endphp
+                            @if($avatarFullUrl)
+                                <img src="{{ $avatarFullUrl }}" id="avatarPreview" alt="{{ $user->name }}" class="w-full h-full object-cover">
                             @else
                                 <span id="avatarInitial">{{ mb_strtoupper(mb_substr($user->name, 0, 1, 'UTF-8'), 'UTF-8') }}</span>
                                 <img src="" id="avatarPreview" class="hidden w-full h-full object-cover">
@@ -136,6 +137,7 @@
                         <h3 class="font-extrabold text-lg text-[#142B47]">{{ $user->name }}</h3>
                         <p class="text-xs font-semibold text-[#2A81CB]">{{ $user->email }} • Ứng viên</p>
                         <p class="text-[11px] text-[#142B47]/55">Định dạng ảnh: JPG, PNG, WEBP. Dung lượng tối đa: 2MB.</p>
+                        <p id="avatarClientError" class="hidden text-xs font-semibold text-rose-600 mt-1"></p>
                     </div>
                 </div>
 
@@ -242,7 +244,24 @@
 
 <script>
 function previewAvatar(input) {
+    var errorEl = document.getElementById('avatarClientError');
+    if (errorEl) {
+        errorEl.textContent = '';
+        errorEl.classList.add('hidden');
+    }
+
     if (input.files && input.files[0]) {
+        var file = input.files[0];
+        var maxBytes = 2 * 1024 * 1024;
+        if (file.size > maxBytes) {
+            input.value = '';
+            if (errorEl) {
+                errorEl.textContent = 'Ảnh vượt quá 2MB. Vui lòng chọn ảnh có dung lượng tối đa 2MB.';
+                errorEl.classList.remove('hidden');
+            }
+            return;
+        }
+
         var reader = new FileReader();
         reader.onload = function(e) {
             var preview = document.getElementById('avatarPreview');
@@ -255,7 +274,7 @@ function previewAvatar(input) {
                 initial.classList.add('hidden');
             }
         }
-        reader.readAsDataURL(input.files[0]);
+        reader.readAsDataURL(file);
     }
 }
 

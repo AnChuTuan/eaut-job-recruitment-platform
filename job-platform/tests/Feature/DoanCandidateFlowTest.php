@@ -315,4 +315,63 @@ class DoanCandidateFlowTest extends TestCase
         $otherCandidate = User::factory()->create(['role' => 'candidate']);
         $this->actingAs($otherCandidate)->get(route('candidate.cvs.preview', $cv))->assertForbidden();
     }
+
+    public function test_candidate_can_upload_avatar_with_safe_fallback_and_persistence(): void
+    {
+        Storage::fake('public');
+
+        $candidate = User::factory()->create([
+            'name' => 'Nguyễn Văn Avatar',
+            'role' => 'candidate',
+        ]);
+
+        // Valid 1x1 PNG bytes (does not require ext-gd)
+        $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $avatarFile = UploadedFile::fake()->createWithContent('avatar.png', $pngBytes);
+
+        $response = $this->actingAs($candidate)->put('/candidate/profile', [
+            'name' => 'Nguyễn Văn Avatar',
+            'phone' => '0987654321',
+            'avatar' => $avatarFile,
+        ]);
+
+        $response->assertRedirect('/candidate/profile');
+        $response->assertSessionHas('success');
+
+        $profile = $candidate->fresh()->candidateProfile;
+        $this->assertNotNull($profile->avatar_url);
+        $this->assertStringStartsWith('storage/avatars/', $profile->avatar_url);
+
+        $relativePath = str_replace('storage/', '', $profile->avatar_url);
+        Storage::disk('public')->assertExists($relativePath);
+        $this->assertNotNull($profile->avatar_full_url);
+        $this->assertStringContainsString('/storage/avatars/', $profile->avatar_full_url);
+        $this->assertStringContainsString('?v=', $profile->avatar_full_url);
+
+        // Re-fetching profile after logout/login still renders the uploaded avatar URL
+        $this->post('/logout');
+        $this->actingAs($candidate->fresh())
+            ->get('/candidate/profile')
+            ->assertOk()
+            ->assertSee($profile->avatar_full_url, false);
+
+        // Uploading a new avatar deletes the old file
+        $newAvatar = UploadedFile::fake()->createWithContent('avatar2.png', $pngBytes);
+        $this->actingAs($candidate->fresh())->put('/candidate/profile', [
+            'name' => 'Nguyễn Văn Avatar',
+            'avatar' => $newAvatar,
+        ])->assertRedirect('/candidate/profile');
+
+        Storage::disk('public')->assertMissing($relativePath);
+        $newRelativePath = str_replace('storage/', '', $profile->fresh()->avatar_url);
+        Storage::disk('public')->assertExists($newRelativePath);
+
+        // If the file is missing from disk, avatar_full_url safely falls back to null (initial letter)
+        Storage::disk('public')->delete($newRelativePath);
+        $this->assertNull($profile->fresh()->avatar_full_url);
+        $this->actingAs($candidate->fresh())
+            ->get('/candidate/profile')
+            ->assertOk()
+            ->assertDontSee($newRelativePath);
+    }
 }
