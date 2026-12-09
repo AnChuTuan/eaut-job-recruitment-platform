@@ -53,7 +53,7 @@ The production environment on Railway is pre-seeded via `AdminUserSeeder` and `S
 | Role | Display Name | Login Email | Default Password | Status |
 | :--- | :--- | :--- | :--- | :---: |
 | **Admin** | Nguyễn Admin | `admin@eaut.edu.vn` | `password` | `active` |
-| **Employer** | FPT Software HR | `hr@fpt.com` | `password` *(if changed during reset testing, use the updated password)* | `active` |
+| **Employer** | FPT Software HR | `hr@fpt.com` | `password` | `active` |
 | **Candidate** | Nguyễn Văn An | `nguyenvanan@eaut.edu.vn` | `password` | `active` |
 
 > **Note on Transactional Email (Resend API Sandbox):**
@@ -118,11 +118,11 @@ Visit `http://127.0.0.1:8000` in your browser.
 
 | No. | Full Name | Student ID | Role & Responsibilities | Contribution |
 | :---: | :--- | :---: | :--- | :---: |
-| 1 | **Chu Tuấn An** *(Lead)* | `20231750` | 3NF Database & Migrations, Overall Use Case & Class Diagrams, Laravel 13 MVC Scaffold, Auth & RBAC Middleware, Resend Email API, GitHub Review/Merge, Railway Deployment, Final Report Formatting, Final System Testing. | **23%** |
-| 2 | **Nguyễn Quang Đoàn** | `20231689` | **UC1** (Job Search & JD), **UC2** (Job Application), **UC9** (Candidate Profile & max 5 CVs); Activity/Sequence Diagrams, Implementation, Report, Final System Testing. | **20%** |
-| 3 | **Nguyễn Trung Nguyên** | `20231467` | **UC6** (User Account Management), **Admin Dashboard & Real-Time KPIs**, Immutable Audit Logs; Activity/Sequence Diagrams, Implementation, Report, Final System Testing. | **20%** |
-| 4 | **Vũ Viết Dương** | `20231888` | **UC3** (Company KYC Verification), **UC4** (Applicant Management), **UC5** (Company Profile); Activity/Sequence Diagrams, Implementation, Report, Final System Testing. | **19%** |
-| 5 | **Dương Tấn Tài** | `20231470` | **UC7** (Job Posting & Lifecycle), **UC8** (Admin FIFO Job Moderation); Activity/Sequence Diagrams, Implementation, Report, Final System Testing. | **18%** |
+| 1 | **Chu Tuấn An** *(Lead)* | `20231750` | 3NF Database & Migrations, Overall Use Case & Class Diagrams, Laravel 13 MVC Scaffold, Auth & RBAC Middleware, Resend Email API, GitHub Review/Merge, Railway Deployment, Final Report Formatting, Final System Testing. |
+| 2 | **Nguyễn Quang Đoàn** | `20231689` | **UC1** (Job Search & JD), **UC2** (Job Application), **UC9** (Candidate Profile & max 5 CVs); Activity/Sequence Diagrams, Implementation, Report, Final System Testing. |
+| 3 | **Nguyễn Trung Nguyên** | `20231467` | **UC6** (User Account Management), **Admin Dashboard & Real-Time KPIs**, Immutable Audit Logs; Activity/Sequence Diagrams, Implementation, Report, Final System Testing. |
+| 4 | **Vũ Viết Dương** | `20231888` | **UC3** (Company KYC Verification), **UC4** (Applicant Management), **UC5** (Company Profile); Activity/Sequence Diagrams, Implementation, Report, Final System Testing. |
+| 5 | **Dương Tấn Tài** | `20231470` | **UC7** (Job Posting & Lifecycle), **UC8** (Admin FIFO Job Moderation); Activity/Sequence Diagrams, Implementation, Report, Final System Testing. |
 
 ---
 
